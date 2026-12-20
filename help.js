@@ -63,18 +63,23 @@ const TOPICS = [
   ['team', 'Team, teamcode en goedkeuren', 'a', `
     <h4>Elk bedrijf een eigen team</h4>
     <ol><li>De eerste van je bedrijf kiest bij het aanmelden <b>Nieuw team starten</b> en wordt beheerder.</li>
-    <li>Bij Instellingen, Team staat de <b>teamcode</b> (6 tekens). Tik op <b>Code delen</b> om hem via WhatsApp of mail te sturen.</li>
+    <li>Bij Instellingen, Teams staat de <b>teamcode</b> (6 tekens). Tik op <b>Code delen</b> om hem via WhatsApp of mail te sturen.</li>
     <li>Collega's en meekijkers kiezen bij het aanmelden <b>Ik heb een teamcode</b> en vullen de code in.</li>
     <li>De beheerder keurt ze goed. Andere teams zien nooit iets van jouw team.</li></ol>
     <p>Code uitgelekt? Tik op <b>Nieuwe code</b>. De oude werkt dan niet meer; bestaande leden blijven in het team.</p>
+    <h4>Meerdere teams (bijvoorbeeld Team 1 en Team 2)</h4>
+    <ul><li>Als beheerder maak je bij Instellingen, Teams een <b>Nieuw team</b>. Je wordt daar beheerder van en de app wisselt meteen.</li>
+    <li>Met <b>Wissel naar dit team</b> ga je naar een ander team. Projecten, DP's en Live horen bij het actieve team; je eigen werkdagen blijven altijd staan.</li>
+    <li>Iedereen kan met een teamcode lid worden van nog een team. Je blijft in je huidige team werken tot de beheerder je toelaat.</li>
+    <li>Per team zie je wie erin zit, met rol en of iemand beheerder is.</li></ul>
     <h4>Beheren</h4>
-    <ul><li><b>Beheerder</b> keurt nieuwe leden goed bij Instellingen, Team: <b>Goedkeuren</b> of <b>Weigeren</b>.</li>
-    <li>Per lid: <b>Maak meekijker</b> of <b>Maak inmeter</b>, <b>Beheerder maken</b> of <b>Toegang intrekken</b>.</li>
-    <li>Een beheerder kan zelf wisselen tussen inmeter en meekijker bij <b>Mijn rol</b>.</li>
-    <li>Iemand zijn wachtwoord kwijt? Tik bij die persoon op <b>Wachtwoord</b> en stel een tijdelijk wachtwoord in.</li></ul>
+    <ul><li><b>Beheerder</b> keurt nieuwe leden goed bij Instellingen, Teams: <b>Goedkeuren</b> of <b>Weigeren</b>. Dat kan voor elk team waar je beheerder van bent, ook als je in een ander team werkt.</li>
+    <li>Tik bij een lid op <b>Beheren</b>: maak meekijker of inmeter, maak beheerder, stel een tijdelijk wachtwoord in of haal iemand uit het team.</li>
+    <li>Een team heeft altijd minstens één beheerder.</li>
+    <li>Een beheerder kan zelf wisselen tussen inmeter en meekijker bij Instellingen, Account.</li></ul>
     <h4>Wat ziet wie?</h4>
     <ul><li>Projecten, DP's en hun status: het hele team.</li><li>Werkdagen met foto's, tijden en locaties: het hele team.</li><li>Je instellingen en tarieven: alleen jij.</li></ul>
-    <p>Live delen zet je aan of uit bij Instellingen, Team.</p>`],
+    <p>Live delen zet je aan of uit bij Instellingen, Account.</p>`],
   ['kijk', 'Meekijken (aannemer)', 'k', `
     <ul><li><b>Overzicht</b>: bovenaan hoeveel inmeters nu op locatie zijn, het aantal werkdagen, DP's en foto's. Daaronder per inmeter de in- en uitchecktijd met plaats, en per project de voortgang, de DP's van vandaag en de foto's.</li>
     <li>Wissel tussen <b>Vandaag</b> en <b>7 dagen</b>.</li>
@@ -92,9 +97,9 @@ const TOPICS = [
     <dt>Ik heb de verkeerde soort foto gekozen.</dt><dd>Open de werkdag, tik op de foto en wijzig Type of DP.</dd>
     <dt>Ik heb in- of uitcheck te laat gedaan.</dt><dd>Open de werkdag en pas de tijd aan bij Tijdregistratie.</dd>
     <dt>Kan ik een foto verwijderen?</dt><dd>Ja, open de foto en kies Verwijderen. De app vraagt altijd eerst om bevestiging.</dd>
-    <dt>Ik zie de projecten van mijn collega niet.</dt><dd>Controleer of je bent ingelogd (Instellingen, Team) en internet hebt.</dd>
-    <dt>Wachtwoord vergeten?</dt><dd>Tik bij inloggen op <b>Wachtwoord vergeten?</b> en vul je e-mail in; je krijgt een herstelmail. Geen mail? Vraag de beheerder van je team om een tijdelijk wachtwoord (Instellingen, Team, Wachtwoord).</dd>
-    <dt>Hoe verwijder ik mijn account?</dt><dd>Instellingen, Team, <b>Account verwijderen</b> (meekijkers: Account). Je account, werkdagen, foto's en instellingen worden definitief verwijderd. Projecten en DP's van het team blijven staan.</dd>
+    <dt>Ik zie de projecten van mijn collega niet.</dt><dd>Controleer of je bent ingelogd, of je in hetzelfde team actief bent (Instellingen, Teams) en internet hebt.</dd>
+    <dt>Wachtwoord vergeten?</dt><dd>Tik bij inloggen op <b>Wachtwoord vergeten?</b> en vul je e-mail in; je krijgt een herstelmail. Geen mail? Vraag de beheerder van je team om een tijdelijk wachtwoord (Instellingen, Teams, Beheren).</dd>
+    <dt>Hoe verwijder ik mijn account?</dt><dd>Instellingen, Account, <b>Account verwijderen</b> (meekijkers: Account). Je account, werkdagen, foto's en instellingen worden definitief verwijderd. Projecten en DP's van het team blijven staan.</dd>
     <dt>Wat gebeurt er met mijn gegevens?</dt><dd>Lees de <a href="#privacy">privacyverklaring</a>. Kort: alleen je eigen team ziet je werk, locatie wordt alleen bij een foto vastgelegd, en niets wordt verkocht.</dd>
     </dl>`],
 ];

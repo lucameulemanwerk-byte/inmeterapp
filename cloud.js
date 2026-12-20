@@ -138,7 +138,7 @@ window.CLOUD_CONFIG = window.CLOUD_CONFIG || { url: 'https://ddwvbmpcaofxqtnxyzf
               <form id="au-ff"><label>E-mail<input id="au-mail" type="email" autocomplete="email" required inputmode="email"></label>
               ${err ? `<div class="auth-err">${esc(err)}</div>` : ''}${note ? `<div class="auth-note">${esc(note)}</div>` : ''}
               <button class="btn pri big" type="submit">Herstelmail sturen</button></form>
-              <p class="tiny mut" style="margin-top:10px">Geen mail ontvangen? Kijk in je spam, of vraag de beheerder van je team om een tijdelijk wachtwoord (Instellingen → Team).</p>
+              <p class="tiny mut" style="margin-top:10px">Geen mail ontvangen? Kijk in je spam, of vraag de beheerder van je team om een tijdelijk wachtwoord (Instellingen → Teams).</p>
               <button class="auth-link" id="au-back">Terug naar inloggen</button>`);
             el.querySelector('#au-back').onclick = () => { mode = 'in'; draw(); };
             el.querySelector('#au-ff').onsubmit = async (e) => {
@@ -250,7 +250,7 @@ window.CLOUD_CONFIG = window.CLOUD_CONFIG || { url: 'https://ddwvbmpcaofxqtnxyzf
   }
   function waitApproval(sb, session, me) {
     return new Promise((resolve) => {
-      const el = screen(`<p class="auth-sub">Hoi ${esc(me.name || '')}, je aanvraag is verstuurd<span id="au-tn"></span>.</p><div class="auth-note">De beheerder moet je nog toelaten tot het team (in de app: <b>Instellingen → Team</b>). Zodra dat gebeurd is, ga je hier vanzelf verder.</div>
+      const el = screen(`<p class="auth-sub">Hoi ${esc(me.name || '')}, je aanvraag is verstuurd<span id="au-tn"></span>.</p><div class="auth-note">De beheerder moet je nog toelaten tot het team (in de app: <b>Instellingen → Teams</b>). Zodra dat gebeurd is, ga je hier vanzelf verder.</div>
         <button class="btn pri big" id="au-chk">Opnieuw controleren</button><button class="auth-link" id="au-out">Uitloggen</button>`);
       if (me.team_id) sb.from('teams').select('name').eq('id', me.team_id).maybeSingle().then(({ data }) => { const s = el.querySelector('#au-tn'); if (s && data) s.textContent = ' naar ' + data.name; });
       const check = async () => { const { data } = await sb.from('members').select('*').eq('user_id', session.user.id).maybeSingle(); if (!data) { clearInterval(iv); location.reload(); return; } if (data.approved) { clearInterval(iv); resolve(data); } };
@@ -325,9 +325,58 @@ window.CLOUD_CONFIG = window.CLOUD_CONFIG || { url: 'https://ddwvbmpcaofxqtnxyzf
     return () => { alive = false; clearInterval(iv); document.removeEventListener('visibilitychange', onVis); try { sb.removeChannel(ch); } catch (e) { /* */ } };
   };
 
-  CLOUD.members = async () => { const { data, error } = await CLOUD.sb.from('members').select('*').order('created_at'); if (error) throw error; return data; };
-  CLOUD.setMember = async (id, patch) => { const { error } = await CLOUD.sb.from('members').update(patch).eq('user_id', id); if (error) throw error; };
-  CLOUD.removeMember = async (id) => { const { error } = await CLOUD.sb.from('members').delete().eq('user_id', id); if (error) throw error; };
+  /* ---------- Meerdere teams (update 4). Zonder update 4 werkt alles zoals voorheen met één team. ---------- */
+  CLOUD.multi = null; // null = nog onbekend, true/false na de eerste myTeams()
+  const noFn = (e) => /my_teams|function|schema cache|PGRST202|42883/i.test((e && (e.message || e.code)) || '');
+  CLOUD.myTeams = async () => {
+    if (!CLOUD.teams || CLOUD.multi === false) return null;
+    const { data, error } = await CLOUD.sb.rpc('my_teams');
+    if (error) { if (noFn(error)) { CLOUD.multi = false; return null; } throw error; }
+    CLOUD.multi = true; return data || [];
+  };
+  CLOUD.members = async () => {
+    const ts = await CLOUD.myTeams();
+    if (ts) { const t = ts.find((x) => x.id === CLOUD.team); return t ? t.members : []; }
+    const { data, error } = await CLOUD.sb.from('members').select('*').order('created_at'); if (error) throw error; return data;
+  };
+  CLOUD.setMember = async (id, patch, team) => {
+    if (CLOUD.multi) {
+      const { error } = await CLOUD.sb.rpc('set_member', { team: team || CLOUD.team, member: id, ok: patch.approved === undefined ? null : patch.approved, is_admin: patch.admin === undefined ? null : patch.admin, new_role: patch.role || null });
+      if (error) throw error; return;
+    }
+    const { error } = await CLOUD.sb.from('members').update(patch).eq('user_id', id); if (error) throw error;
+  };
+  CLOUD.removeMember = async (id, team) => {
+    if (CLOUD.multi) { const { error } = await CLOUD.sb.rpc('remove_member', { team: team || CLOUD.team, member: id }); if (error) throw error; return; }
+    const { error } = await CLOUD.sb.from('members').delete().eq('user_id', id); if (error) throw error;
+  };
+  const dropTeamCache = async () => {
+    // Projecten en DP's van het vorige team niet laten staan op dit toestel
+    try {
+      await new Promise((res) => { const r = indexedDB.open('glasvezel-werkregistratie'); r.onsuccess = () => { try { const d = r.result; const t = d.transaction('docs', 'readwrite'); const st = t.objectStore('docs'); const q = st.getAll(); q.onsuccess = () => { for (const x of q.result || []) if (x.coll === 'projects' || x.coll === 'tpcodes') st.delete(x.key); }; t.oncomplete = () => { d.close(); res(); }; t.onerror = () => res(); } catch (e) { res(); } }; r.onerror = () => res(); });
+    } catch (e) { /* */ }
+    try { localStorage.removeItem(ME_KEY); } catch (e) { /* */ }
+  };
+  const unsynced = () => { const st = window.Store; return st && st.outbox ? st.outbox.size : 0; };
+  CLOUD.switchTeam = async (team) => {
+    if (!navigator.onLine) throw new Error('Hiervoor is internet nodig');
+    if (unsynced()) { try { await window.Store.flush(); } catch (e) { /* */ } if (unsynced()) throw new Error('Er staan nog wijzigingen klaar om te synchroniseren. Wacht even tot alles gesynchroniseerd is.'); }
+    const { error } = await CLOUD.sb.rpc('switch_team', { team }); if (error) throw error;
+    screen('<p class="auth-sub">Team wisselen…</p>');
+    await dropTeamCache(); location.hash = ''; location.reload();
+  };
+  CLOUD.createTeam = async (name) => {
+    if (unsynced()) { try { await window.Store.flush(); } catch (e) { /* */ } if (unsynced()) throw new Error('Er staan nog wijzigingen klaar om te synchroniseren. Wacht even tot alles gesynchroniseerd is.'); }
+    const { error } = await CLOUD.sb.rpc('create_team', { team_name: name }); if (error) throw error;
+    screen('<p class="auth-sub">Nieuw team klaarzetten…</p>');
+    await dropTeamCache(); location.hash = ''; location.reload();
+  };
+  CLOUD.joinTeam = async (code) => {
+    const { data, error } = await CLOUD.sb.rpc('join_team', { team_code: code });
+    if (error) throw new Error(/Onbekende/i.test(error.message || '') ? 'Deze teamcode bestaat niet. Controleer de code.' : error.message);
+    if (data && data.switched) { screen('<p class="auth-sub">Team wisselen…</p>'); await dropTeamCache(); location.hash = ''; location.reload(); }
+    return data;
+  };
   CLOUD.switchRole = async (role) => {
     await CLOUD.setMember(CLOUD.uid, { role });
     const me = { ...CLOUD.me, role }; try { localStorage.setItem(ME_KEY, JSON.stringify(me)); } catch (e) { /* */ }
@@ -336,8 +385,8 @@ window.CLOUD_CONFIG = window.CLOUD_CONFIG || { url: 'https://ddwvbmpcaofxqtnxyzf
   CLOUD.roleSwitch = () => (CLOUD.me && CLOUD.me.admin ? `<div class="rolesw"><span>Mijn rol</span><div class="seg" id="role-sw"><button data-role="inmeter" class="${CLOUD.viewer ? '' : 'on'}">Inmeter</button><button data-role="kijker" class="${CLOUD.viewer ? 'on' : ''}">Meekijker</button></div></div><p class="tiny mut">Als beheerder wissel je hier tussen de inmeter-app en het meekijk-overzicht.</p>` : '');
   CLOUD.bindRoleSwitch = (root) => { root.querySelectorAll('#role-sw [data-role]').forEach((b) => { b.onclick = () => { if ((b.dataset.role === 'kijker') !== !!CLOUD.viewer) CLOUD.switchRole(b.dataset.role); }; }); };
   CLOUD.teamInfo = async () => { if (!CLOUD.teams) return null; const { data, error } = await CLOUD.sb.from('teams').select('*').eq('id', CLOUD.team).maybeSingle(); if (error) throw error; return data; };
-  CLOUD.renameTeam = async (name) => { const { error } = await CLOUD.sb.from('teams').update({ name }).eq('id', CLOUD.team); if (error) throw error; };
-  CLOUD.newTeamCode = async () => { const { data, error } = await CLOUD.sb.rpc('new_team_code'); if (error) throw error; return data; };
+  CLOUD.renameTeam = async (name, team) => { const { error } = await CLOUD.sb.from('teams').update({ name }).eq('id', team || CLOUD.team); if (error) throw error; };
+  CLOUD.newTeamCode = async (team) => { const { data, error } = await (CLOUD.multi ? CLOUD.sb.rpc('new_team_code', { team: team || CLOUD.team }) : CLOUD.sb.rpc('new_team_code')); if (error) throw error; return data; };
   CLOUD.setPassword = async (id, pw) => { const { error } = await CLOUD.sb.rpc('admin_set_password', { member: id, new_password: pw }); if (error) throw error; };
   CLOUD.errors = async () => { const { data, error } = await CLOUD.sb.from('app_errors').select('created_at,user_id,version,msg,url').order('created_at', { ascending: false }).limit(30); if (error) throw error; return data; };
   CLOUD.deleteMe = async (fileIds) => {

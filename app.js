@@ -64,7 +64,7 @@ function modal(html, opts) {
 }
 function closeModal(v) { if (modalClose) modalClose(v); }
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && modalClose) closeModal(null); });
-$('#modal').addEventListener('click', (e) => { if (e.target.id === 'modal') closeModal(null); const b = e.target.closest('[data-close]'); if (b) closeModal(b.dataset.close === 'ok' ? true : null); });
+$('#modal').addEventListener('click', (e) => { if (e.target.id === 'modal') closeModal(null); const b = e.target.closest('[data-close]'); if (b) closeModal(b.dataset.close === 'ok' ? true : (b.dataset.close || null)); });
 function confirmBox(title, text, okLabel, danger) {
   return modal(`<h2>${esc(title)}</h2><p class="small">${esc(text)}</p><div class="acts"><button class="btn" data-close>Annuleren</button><button class="btn ${danger ? 'danger' : 'pri'}" data-close="ok">${esc(okLabel || 'Bevestigen')}</button></div>`);
 }

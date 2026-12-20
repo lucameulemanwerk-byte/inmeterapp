@@ -371,18 +371,89 @@ VIEWS.projecten = {
 /* =====================================================================
    INSTELLINGEN
    ===================================================================== */
-function teamPanel(s) {
+function accountPanel(s) {
   const C = window.CLOUD;
-  if (!C.uid) return `<p>Log in om projecten, DP's en het live-overzicht met je team te delen.</p>${C.error ? `<p class="tiny mut">Laatste fout: ${esc(C.error)}</p>` : ''}<div class="row"><button class="btn pri" id="tm-in">Inloggen of account maken</button></div>`;
-  return `<div class="row"><span class="grow">Ingelogd als <b>${esc(C.me.name || '')}</b> <span class="mut">${esc(C.email || '')}</span>${C.me.admin ? ' <span class="badge acc">beheerder</span>' : ''}</span><button class="btn sm" id="tm-out">Uitloggen</button></div>
-    ${C.teams ? '<div class="teamcard" id="tm-card"><span class="mut">Team laden…</span></div>' : ''}
-    ${C.roleSwitch()}
-    <label class="chk"><input type="checkbox" id="s-live"${s.liveShare === false ? '' : ' checked'}> Mijn werkdagen live delen met het team</label>
-    <p class="tiny mut">Projecten en DP's zijn gedeeld met het hele team. Je werkdagen blijven van jou; in Live ziet het team je incheck, uitcheck, DP's, foto's en locatie van de laatste 7 dagen.</p>
-    ${C.me.admin ? '<div id="tm-list" class="tmlist"><span class="mut">Teamleden laden…</span></div>' : ''}
-    ${C.me.admin && C.teams ? '<details class="errs" id="tm-errs"><summary>Foutmeldingen uit de app</summary><div class="tiny mut">Laden…</div></details>' : ''}
-    ${accountActions()}`;
+  if (!C.uid) return `<div class="panel"><div class="pb stack small"><p>Log in om projecten, DP's en het live-overzicht met je team te delen.</p>${C.error ? `<p class="tiny mut">Laatste fout: ${esc(C.error)}</p>` : ''}<div class="row"><button class="btn pri" id="tm-in">Inloggen of account maken</button></div></div></div>`;
+  return `<div class="panel"><div class="pb"><div class="prof"><span class="av big">${esc((C.me.name || '?').charAt(0).toUpperCase())}</span><div class="grow"><b>${esc(C.me.name || '')}</b><div class="tiny mut">${esc(C.email || '')}</div><div class="chips" style="margin-top:4px"><span class="badge">${C.viewer ? 'meekijker' : 'inmeter'}</span>${C.me.admin ? '<span class="badge acc">beheerder</span>' : ''}</div></div><button class="btn sm" id="tm-out">Uitloggen</button></div></div></div>
+    ${C.me.admin ? `<div class="panel"><div class="pb stack small">${C.roleSwitch()}</div></div>` : ''}
+    <div class="panel"><div class="ph"><h2>Live delen</h2></div><div class="pb stack small">
+      <label class="chk"><input type="checkbox" id="s-live"${s.liveShare === false ? '' : ' checked'}> Mijn werkdagen live delen met het team</label>
+      <p class="tiny mut">Projecten en DP's zijn gedeeld met het hele team. Je werkdagen blijven van jou; in Live ziet het team je incheck, uitcheck, DP's, foto's en locatie van de laatste 7 dagen.</p></div></div>
+    <div class="panel"><div class="ph"><h2>Privacy en account</h2></div><div class="pb stack small"><p class="tiny mut" style="margin:0">Lees wat er met je gegevens gebeurt, of verwijder je account met al je eigen gegevens.</p>${accountActions()}</div></div>`;
 }
+const roleName = (r) => (r === 'kijker' ? 'meekijker' : 'inmeter');
+function teamsHtml(ts) {
+  const C = window.CLOUD; const anyAdmin = ts.some((t) => t.admin && t.approved);
+  const memRow = (t, m) => {
+    const me = m.user_id === C.uid; const adm = t.admin && t.approved && !me; const id = esc(m.user_id); const tid = esc(t.id);
+    const acts = !adm ? '' : m.approved
+      ? `<button class="btn sm" data-m-man="${id}" data-t="${tid}">Beheren</button>`
+      : `<button class="btn sm pri" data-m-ok="${id}" data-t="${tid}">Goedkeuren</button><button class="btn sm danger" data-m-no="${id}" data-t="${tid}">Weigeren</button>`;
+    return `<div class="tm${m.approved ? '' : ' pend'}"><span class="av">${esc((m.name || '?').charAt(0).toUpperCase())}</span><span class="grow"><b>${esc(m.name || m.email || '')}</b>${me ? ' <span class="badge">jij</span>' : ''}<br><span class="tiny mut">${[m.email, roleName(m.role), m.admin ? 'beheerder' : '', m.approved ? '' : 'wacht op goedkeuring'].filter(Boolean).map(esc).join(' · ')}</span></span>${acts ? `<span class="tm-acts">${acts}</span>` : ''}</div>`;
+  };
+  const card = (t) => {
+    const n = t.members.filter((m) => m.approved).length; const pend = t.members.filter((m) => !m.approved).length; const tid = esc(t.id);
+    return `<div class="panel tcard${t.active ? ' on' : ''}"><div class="tc-head"><div class="grow"><div class="tc-title"><b>${esc(t.name)}</b>${t.active ? '<span class="badge ok">actief</span>' : ''}${!t.approved ? '<span class="badge warn">wacht op goedkeuring</span>' : ''}${t.admin && t.approved ? '<span class="badge acc">beheerder</span>' : ''}</div>
+        <div class="tiny mut">${t.approved ? `${n} ${n === 1 ? 'lid' : 'leden'} · jij bent ${roleName(t.role)}` : 'De beheerder van dit team moet je nog toelaten.'}${pend && t.admin ? ` · <b class="warn-t">${pend} wacht op goedkeuring</b>` : ''}</div></div>
+        ${t.active ? '' : t.approved ? `<button class="btn sm pri" data-t-sw="${tid}">Wissel naar dit team</button>` : `<button class="btn sm" data-t-leave="${tid}">Aanvraag intrekken</button>`}</div>
+      ${t.code ? `<div class="tc-code-row"><div><span class="lbl">Teamcode</span><b class="code tc-code">${esc(t.code)}</b></div><div class="row"><button class="btn sm pri" data-t-share="${tid}">Code delen</button><button class="btn sm" data-t-new="${tid}">Nieuwe code</button><button class="btn sm" data-t-name="${tid}">Naam wijzigen</button></div></div>` : ''}
+      ${t.approved && t.members.length ? `<div class="tmlist">${t.members.map((m) => memRow(t, m)).join('')}</div>` : ''}
+      ${t.approved && !(t.admin && t.members.some((m) => m.user_id !== C.uid)) && ts.length > 1 ? `<div class="row" style="justify-content:flex-end;margin-top:6px"><button class="btn sm ghost danger" data-t-leave="${tid}">Team verlaten</button></div>` : ''}</div>`;
+  };
+  return `<p class="tiny mut" style="margin:0 0 2px">${ts.length > 1 ? 'Je zit in meerdere teams. Je werkt steeds in één team tegelijk: projecten, DP\'s en Live horen bij het actieve team. Je eigen werkdagen blijven altijd van jou.' : 'Projecten, DP\'s en Live horen bij je team. Je eigen werkdagen blijven altijd van jou.'}</p>
+    ${ts.map(card).join('')}
+    <div class="panel"><div class="ph"><h2>Team toevoegen</h2></div><div class="pb"><div class="tadd">
+      <form id="t-join"><label for="t-code">Aanmelden bij een team</label><div class="row"><input id="t-code" required maxlength="6" autocapitalize="characters" autocomplete="off" placeholder="Teamcode, bijv. K7PX2M"><button class="btn" type="submit">Aanmelden</button></div><span class="tiny mut">Je blijft in je huidige team werken tot de beheerder je toelaat.</span></form>
+      ${anyAdmin ? '<form id="t-new"><label for="t-name">Nieuw team maken</label><div class="row"><input id="t-name" required maxlength="60" placeholder="Naam, bijv. Team 2 of Noord-Holland"><button class="btn" type="submit">Maken</button></div><span class="tiny mut">Je wordt beheerder en wisselt meteen naar het nieuwe team.</span></form>' : ''}
+    </div></div></div>`;
+}
+function bindTeams(box) {
+  const C = window.CLOUD;
+  const draw = async () => {
+    let ts;
+    try { ts = await C.myTeams(); } catch (e) { box.innerHTML = `<span class="mut">Teams laden mislukt: ${esc(e.message || e)}</span>`; return; }
+    if (!ts) { box.innerHTML = '<div class="panel"><div class="pb"><div class="teamcard" id="tm-card"><span class="mut">Team laden…</span></div>' + (C.me.admin ? '<div id="tm-list" class="tmlist"><span class="mut">Teamleden laden…</span></div>' : '') + '</div></div>'; legacyTeam(box); return; }
+    box.innerHTML = teamsHtml(ts);
+    const byId = (id) => ts.find((t) => t.id === id);
+    const mem = (b, k) => byId(b.dataset.t).members.find((m) => m.user_id === b.dataset[k]);
+    const run = async (fn, okMsg) => { try { await fn(); if (okMsg) toast(okMsg); draw(); } catch (e) { toast(e.message || String(e), true); } };
+    $$('[data-t-sw]', box).forEach((b) => b.addEventListener('click', async () => { const t = byId(b.dataset.tSw); if (!(await confirmBox(`Wisselen naar ${t.name}?`, 'De app laadt opnieuw met de projecten, DP\'s en Live van dit team. Je eigen werkdagen blijven gewoon staan.', 'Wisselen'))) return; b.disabled = true; b.textContent = 'Wisselen…'; try { await C.switchTeam(t.id); } catch (e) { toast(e.message || String(e), true); draw(); } }));
+    $$('[data-t-leave]', box).forEach((b) => b.addEventListener('click', async () => { const t = byId(b.dataset.tLeave); if (!(await confirmBox(t.approved ? `${t.name} verlaten?` : 'Aanvraag intrekken?', t.approved ? 'Je ziet de projecten en DP\'s van dit team daarna niet meer. Je eigen werkdagen blijven staan.' : `Je aanvraag bij ${t.name} wordt ingetrokken.`, t.approved ? 'Verlaten' : 'Intrekken', true))) return; try { await C.removeMember(C.uid, t.id); if (t.active) location.reload(); else draw(); } catch (e) { toast(e.message || String(e), true); } }));
+    $$('[data-t-share]', box).forEach((b) => b.addEventListener('click', async () => { const t = byId(b.dataset.tShare); const txt = `Doe mee met ons team "${t.name}" in InmeterApp. Maak een account en kies "Ik heb een teamcode": ${t.code}`; try { if (navigator.share) await navigator.share({ title: 'InmeterApp', text: txt }); else { await navigator.clipboard.writeText(txt); toast('Uitnodiging gekopieerd'); } } catch (e) { /* geannuleerd */ } }));
+    $$('[data-t-new]', box).forEach((b) => b.addEventListener('click', async () => { if (await confirmBox('Nieuwe teamcode?', 'De oude code werkt daarna niet meer. Bestaande leden blijven gewoon in het team.', 'Nieuwe code')) run(() => C.newTeamCode(b.dataset.tNew), 'Nieuwe code gemaakt'); }));
+    $$('[data-t-name]', box).forEach((b) => b.addEventListener('click', () => { const t = byId(b.dataset.tName);
+      modal(`<h2>Teamnaam</h2><div><label for="tn-v">Naam</label><input id="tn-v" maxlength="60" value="${esc(t.name)}"></div><div class="acts"><button class="btn" data-close>Annuleren</button><button class="btn pri" id="tn-ok">Opslaan</button></div>`);
+      $('#tn-ok').addEventListener('click', async () => { const v = $('#tn-v').value.trim(); if (!v) return; try { await C.renameTeam(v, t.id); closeModal(null); toast('Naam opgeslagen'); draw(); } catch (e) { toast(e.message || String(e), true); } }); }));
+    $$('[data-m-ok]', box).forEach((b) => b.addEventListener('click', () => run(() => C.setMember(b.dataset.mOk, { approved: true }, b.dataset.t), 'Goedgekeurd')));
+    $$('[data-m-no]', box).forEach((b) => b.addEventListener('click', async () => { if (await confirmBox('Aanvraag weigeren?', 'De aanvraag wordt verwijderd.', 'Weigeren', true)) run(() => C.removeMember(b.dataset.mNo, b.dataset.t)); }));
+    $$('[data-m-man]', box).forEach((b) => b.addEventListener('click', async () => {
+      const m = mem(b, 'mMan'); const t = byId(b.dataset.t);
+      const act = await modal(`<h2>${esc(m.name || m.email)}</h2><p class="small mut" style="margin-top:-4px">${esc(m.email || '')} · ${esc(t.name)} · ${roleName(m.role)}${m.admin ? ' · beheerder' : ''}</p>
+        <div class="man-list"><button class="btn" data-close="role">${m.role === 'kijker' ? 'Maak inmeter' : 'Maak meekijker'}<small>${m.role === 'kijker' ? 'Kan dan werkdagen, DP\'s en foto\'s registreren.' : 'Kan dan alleen meekijken, niets wijzigen.'}</small></button>
+        <button class="btn" data-close="adm">${m.admin ? 'Geen beheerder meer' : 'Maak beheerder'}<small>${m.admin ? 'Kan dan geen leden meer goedkeuren of beheren.' : 'Kan dan leden goedkeuren, de teamcode zien en het team beheren.'}</small></button>
+        <button class="btn" data-close="pw">Tijdelijk wachtwoord<small>Als ${esc(m.name || 'diegene')} het wachtwoord kwijt is.</small></button>
+        <button class="btn danger" data-close="del">Uit team halen<small>Ziet daarna de projecten en DP's van ${esc(t.name)} niet meer.</small></button></div>
+        <div class="acts"><button class="btn" data-close>Sluiten</button></div>`, { noFocus: true });
+      if (act === 'role') run(() => C.setMember(m.user_id, { role: m.role === 'kijker' ? 'inmeter' : 'kijker' }, t.id), 'Rol aangepast');
+      else if (act === 'adm') run(() => C.setMember(m.user_id, { admin: !m.admin }, t.id), m.admin ? 'Geen beheerder meer' : 'Nu beheerder');
+      else if (act === 'pw') pwModal(m);
+      else if (act === 'del' && await confirmBox(`${m.name || 'Lid'} uit ${t.name} halen?`, "Deze persoon ziet de projecten en DP's van dit team daarna niet meer. Zijn eigen werkdagen blijven bewaard.", 'Uit team halen', true)) run(() => C.removeMember(m.user_id, t.id), 'Uit team gehaald');
+    }));
+    $$('[data-m-role]', box).forEach((b) => b.addEventListener('click', () => { const m = mem(b, 'mRole'); run(() => C.setMember(m.user_id, { role: m.role === 'kijker' ? 'inmeter' : 'kijker' }, b.dataset.t), 'Rol aangepast'); }));
+    $$('[data-m-adm]', box).forEach((b) => b.addEventListener('click', () => { const m = mem(b, 'mAdm'); run(() => C.setMember(m.user_id, { admin: !m.admin }, b.dataset.t), m.admin ? 'Geen beheerder meer' : 'Nu beheerder'); }));
+    $$('[data-m-del]', box).forEach((b) => b.addEventListener('click', async () => { const m = mem(b, 'mDel'); const t = byId(b.dataset.t); if (await confirmBox(`${m.name || 'Lid'} uit ${t.name} halen?`, "Deze persoon ziet de projecten en DP's van dit team daarna niet meer. Zijn eigen werkdagen blijven bewaard.", 'Uit team halen', true)) run(() => C.removeMember(m.user_id, t.id), 'Uit team gehaald'); }));
+    $$('[data-m-pw]', box).forEach((b) => b.addEventListener('click', () => pwModal(mem(b, 'mPw'))));
+    const fj = $('#t-join', box); if (fj) fj.addEventListener('submit', async (e) => { e.preventDefault(); const bt = fj.querySelector('button'); bt.disabled = true; try { const r = await C.joinTeam($('#t-code', box).value.trim().toUpperCase()); if (r && !r.switched) { toast(`Aangemeld bij ${r.name}. De beheerder moet je nog toelaten.`); draw(); } } catch (err) { toast(err.message || String(err), true); bt.disabled = false; } });
+    const fn = $('#t-new', box); if (fn) fn.addEventListener('submit', async (e) => { e.preventDefault(); const v = $('#t-name', box).value.trim(); if (!v) return; if (!(await confirmBox(`Team "${v}" maken?`, 'Je wordt beheerder en de app wisselt meteen naar het nieuwe team. Je kunt altijd terugwisselen.', 'Team maken'))) return; const bt = fn.querySelector('button'); bt.disabled = true; bt.textContent = 'Bezig…'; try { await C.createTeam(v); } catch (err) { toast(err.message || String(err), true); bt.disabled = false; bt.textContent = 'Maken'; } });
+  };
+  draw();
+}
+function pwModal(m) {
+  const C = window.CLOUD;
+  modal(`<h2>Tijdelijk wachtwoord</h2><p class="small">Voor <b>${esc(m.name || m.email)}</b>. Geef dit wachtwoord persoonlijk door; ${esc(m.name || 'diegene')} kan daarna inloggen.</p><div><label for="pw-v">Nieuw wachtwoord</label><input id="pw-v" minlength="6" autocomplete="off" placeholder="minstens 6 tekens"></div><div class="acts"><button class="btn" data-close>Annuleren</button><button class="btn pri" id="pw-ok">Instellen</button></div>`);
+  $('#pw-ok').addEventListener('click', async () => { const v = $('#pw-v').value; if (v.length < 6) { toast('Minstens 6 tekens', true); return; } try { await C.setPassword(m.user_id, v); closeModal(null); toast('Wachtwoord ingesteld'); } catch (e) { toast(e.message || String(e), true); } });
+}
+window.APP.teamsHtml = teamsHtml; window.APP.bindTeams = bindTeams;
 function accountActions() {
   const C = window.CLOUD; if (!C || !C.uid) return '';
   return `<div class="row acc-acts"><button class="btn sm ghost" data-priv>Privacyverklaring</button>${C.teams ? '<button class="btn sm ghost danger" data-delme>Account verwijderen</button>' : ''}</div>`;
@@ -406,6 +477,15 @@ function bindTeam(el) {
   C.bindRoleSwitch(el);
   const bo = $('#tm-out', el); if (bo) bo.addEventListener('click', async () => { if (await confirmBox('Uitloggen?', 'Gegevens die nog niet gesynchroniseerd zijn blijven op dit toestel staan.', 'Uitloggen')) C.signOut(); });
   bindAccountActions(el);
+  const tb = $('#teams-box', el); if (tb) bindTeams(tb);
+  const errs = $('#tm-errs', el);
+  if (errs) errs.addEventListener('toggle', async () => {
+    if (!errs.open) return; const box2 = errs.querySelector('div');
+    try { const list = await C.errors(); box2.innerHTML = list.length ? list.map((x) => `<div class="err-li"><b>${esc(L.fmtTimestamp ? L.fmtTimestamp(new Date(x.created_at).getTime()) : x.created_at)}</b> <span class="mut">v${esc(x.version || '?')} ${esc(x.url || '')}</span><div>${esc(x.msg || '')}</div></div>`).join('') : 'Geen foutmeldingen. Mooi zo.'; } catch (e) { box2.textContent = 'Laden mislukt: ' + (e.message || e); }
+  });
+}
+function legacyTeam(el) {
+  const C = window.CLOUD;
   const card = $('#tm-card', el);
   if (card) {
     const drawCard = async () => {
@@ -427,11 +507,6 @@ function bindTeam(el) {
     };
     drawCard();
   }
-  const errs = $('#tm-errs', el);
-  if (errs) errs.addEventListener('toggle', async () => {
-    if (!errs.open) return; const box2 = errs.querySelector('div');
-    try { const list = await C.errors(); box2.innerHTML = list.length ? list.map((x) => `<div class="err-li"><b>${esc(L.fmtTimestamp ? L.fmtTimestamp(new Date(x.created_at).getTime()) : x.created_at)}</b> <span class="mut">v${esc(x.version || '?')} ${esc(x.url || '')}</span><div>${esc(x.msg || '')}</div></div>`).join('') : 'Geen foutmeldingen. Mooi zo.'; } catch (e) { box2.textContent = 'Laden mislukt: ' + (e.message || e); }
-  });
   const box = $('#tm-list', el); if (!box) return;
   const draw = async () => {
     try {
@@ -442,11 +517,7 @@ function bindTeam(el) {
       $$('[data-tm-off]', box).forEach((b) => b.addEventListener('click', async () => { if (await confirmBox('Toegang intrekken?', "Deze persoon ziet daarna geen projecten en DP's meer. Gegevens blijven bewaard.", 'Intrekken', true)) { await C.setMember(b.dataset.tmOff, { approved: false, admin: false }); draw(); } }));
       $$('[data-tm-role]', box).forEach((b) => b.addEventListener('click', async () => { const m = ms.find((x) => x.user_id === b.dataset.tmRole); await C.setMember(m.user_id, { role: m.role === 'kijker' ? 'inmeter' : 'kijker' }); toast('Rol aangepast'); draw(); }));
       $$('[data-tm-adm]', box).forEach((b) => b.addEventListener('click', async () => { const m = ms.find((x) => x.user_id === b.dataset.tmAdm); await C.setMember(m.user_id, { admin: !m.admin }); draw(); }));
-      $$('[data-tm-pw]', box).forEach((b) => b.addEventListener('click', () => {
-        const m = ms.find((x) => x.user_id === b.dataset.tmPw);
-        modal(`<h2>Tijdelijk wachtwoord</h2><p class="small">Voor <b>${esc(m.name || m.email)}</b>. Geef dit wachtwoord persoonlijk door; ${esc(m.name || 'diegene')} kan daarna inloggen.</p><div><label for="pw-v">Nieuw wachtwoord</label><input id="pw-v" minlength="6" autocomplete="off" placeholder="minstens 6 tekens"></div><div class="acts"><button class="btn" data-close>Annuleren</button><button class="btn pri" id="pw-ok">Instellen</button></div>`);
-        $('#pw-ok').addEventListener('click', async () => { const v = $('#pw-v').value; if (v.length < 6) { toast('Minstens 6 tekens', true); return; } try { await C.setPassword(m.user_id, v); closeModal(null); toast('Wachtwoord ingesteld'); } catch (e) { toast(e.message || String(e), true); } });
-      }));
+      $$('[data-tm-pw]', box).forEach((b) => b.addEventListener('click', () => pwModal(ms.find((x) => x.user_id === b.dataset.tmPw))));
       $$('[data-tm-del]', box).forEach((b) => b.addEventListener('click', async () => { if (await confirmBox('Aanvraag weigeren?', 'De aanvraag wordt verwijderd.', 'Weigeren', true)) { await C.removeMember(b.dataset.tmDel); draw(); } }));
     } catch (e) { box.innerHTML = `<span class="mut">Teamleden laden mislukt: ${esc(e.message || e)}</span>`; }
   };
@@ -458,41 +529,39 @@ VIEWS.instellingen = {
     const s = S.settings(), r = s.rates || {}, req = s.requiredPhotos || [], st = s.stamp || {};
     const f = (id, label, v, ph, type) => `<div><label for="${id}">${label}</label><input id="${id}" ${type ? `inputmode="${type}"` : ''} value="${esc(v === undefined || v === null ? '' : v)}" placeholder="${esc(ph || '')}"></div>`;
     const money = (v) => (typeof v === 'number' ? String(v).replace('.', ',') : '');
-    el.innerHTML = pagehead('Instellingen', 'Team, werkdag, foto, weergave, bedrijf en back-up', `<button class="btn sm" id="s-help">${ic('help')} Uitleg</button>`) +
-      `<div class="cols c2">
-      <div class="panel"><div class="ph"><h2>${A.STANDALONE && window.CLOUD ? 'Team en live meekijken' : 'Live meekijken'}</h2></div><div class="pb stack small">
-        ${A.STANDALONE && window.CLOUD ? teamPanel(s) : A.STANDALONE ? '<p class="mut">Live delen werkt in de online versie van de app. Deze telefoon-app bewaart alles alleen op dit toestel.</p>' : `<label class="chk"><input type="checkbox" id="s-live"${s.liveShare === false ? '' : ' checked'}> Mijn werkdagen live delen met het team en de aannemer</label>
+    const C = window.CLOUD; const cloud = A.STANDALONE && C; const team = cloud && C.uid && C.teams;
+    const P = (title, body, sub) => `<div class="panel"><div class="ph"><h2>${title}</h2></div><div class="pb stack">${sub ? `<p class="tiny mut" style="margin:0">${sub}</p>` : ''}${body}</div></div>`;
+    const secs = [];
+    secs.push(['account', 'Account', cloud ? accountPanel(s) : P('Live meekijken', A.STANDALONE ? '<p class="mut small" style="margin:0">Live delen werkt in de online versie van de app. Deze telefoon-app bewaart alles alleen op dit toestel.</p>' : `<label class="chk"><input type="checkbox" id="s-live"${s.liveShare === false ? '' : ' checked'}> Mijn werkdagen live delen met het team en de aannemer</label>
         <p class="tiny mut">Gedeeld worden: je naam, tijden, km, projecten, DP's met status, je opmerkingen, foto's en de locaties uit foto's van de laatste 7 dagen. Iedereen met toegang tot deze app ziet dat in het scherm Live. Zet dit uit om niets meer te delen.</p>
-        <p class="tiny mut">Aannemer laten meekijken: deel deze app via de Delen-knop van claude.ai als Kijker. Een collega-inmeter die zelf registreert, deel je met bewerkrechten.</p>`}</div></div>
-      <div class="panel"><div class="ph"><h2>Werkdag</h2></div><div class="pb stack">
-        <div><label for="s-proj">Standaardproject voor nieuwe werkdagen en foto's</label><select id="s-proj"><option value="">Geen (kies per dag)</option>${A.projects().map((p) => `<option value="${esc(p.id)}"${p.id === s.lastProjectId ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select></div>
+        <p class="tiny mut">Aannemer laten meekijken: deel deze app via de Delen-knop van claude.ai als Kijker. Een collega-inmeter die zelf registreert, deel je met bewerkrechten.</p>`)]);
+    if (team) secs.push(['teams', 'Teams', `<div id="teams-box" class="stack"><span class="mut">Teams laden…</span></div>${C.me.admin ? '<details class="errs panel" id="tm-errs"><summary>Foutmeldingen uit de app</summary><div class="tiny mut">Laden…</div></details>' : ''}`]);
+    secs.push(['werkdag', 'Werkdag', P('Nieuwe werkdag', `<div><label for="s-proj">Standaardproject voor nieuwe werkdagen en foto's</label><select id="s-proj"><option value="">Geen (kies per dag)</option>${A.projects().map((p) => `<option value="${esc(p.id)}"${p.id === s.lastProjectId ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select></div>
         <label class="chk"><input type="checkbox" id="s-remind"${s.remindOut === false ? '' : ' checked'}> Waarschuw als ik vergeet uit te checken</label>
-        <div class="row" style="padding-left:26px"><label for="s-remind-t" style="margin:0">Vanaf</label><input id="s-remind-t" type="time" value="${esc(s.remindAt || '17:30')}" style="width:130px"></div>
-      </div></div>
-      <div class="panel"><div class="ph"><h2>GPS-foto</h2></div><div class="pb stack">
-        <p class="tiny mut" style="margin:0">Wat er onderaan elke foto van de camera komt te staan. Tijd en coördinaten staan er altijd op.</p>
-        <label class="chk"><input type="checkbox" data-stamp="map"${st.map === false ? '' : ' checked'}> Satellietkaartje met pin</label>
+        <div class="row" style="padding-left:26px"><label for="s-remind-t" style="margin:0">Vanaf</label><input id="s-remind-t" type="time" value="${esc(s.remindAt || '17:30')}" style="width:130px"></div>`) +
+      P("Verplichte foto's per werkdag", `<div class="fg">${L.FOTO_CATS.map(([k, l]) => `<label class="chk"><input type="checkbox" data-req="${k}"${req.includes(k) ? ' checked' : ''}> ${esc(l)}</label>`).join('')}</div>`, 'De app waarschuwt bij afronden als een van deze foto\'s ontbreekt.')]);
+    secs.push(['foto', "Foto's", P('GPS-foto', `<label class="chk"><input type="checkbox" data-stamp="map"${st.map === false ? '' : ' checked'}> Satellietkaartje met pin</label>
         <label class="chk"><input type="checkbox" data-stamp="addr"${st.addr === false ? '' : ' checked'}> Plaats en adres</label>
         <label class="chk"><input type="checkbox" data-stamp="name"${st.name === false ? '' : ' checked'}> Naam van de inmeter en het project</label>
-        <label class="chk"><input type="checkbox" data-stamp="hq"${st.hq ? ' checked' : ''}> Hoge kwaliteit (scherper, grotere bestanden)</label>
-      </div></div>
-      <div class="panel"><div class="ph"><h2>Weergave</h2></div><div class="pb stack">
-        <div><label>Thema</label><div class="seg" id="s-theme">${[['auto', 'Automatisch'], ['light', 'Licht'], ['dark', 'Donker']].map(([k, l]) => `<button data-t="${k}" class="${(localStorage.getItem('gw-theme') || 'auto') === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
-        <div><label>Tekstgrootte</label><div class="seg" id="s-size"><button data-z="" class="${localStorage.getItem('gw-big') ? '' : 'on'}">Normaal</button><button data-z="1" class="${localStorage.getItem('gw-big') ? 'on' : ''}">Groot (buiten, met handschoenen)</button></div></div>
-      </div></div>
-      <div class="panel"><div class="ph"><h2>Onderaannemer (jouw bedrijf)</h2></div><div class="pb fg">
-        ${f('s-comp', 'Bedrijfsnaam', s.company, 'bijv. Lucas Inmeetservice')}<div><label>Namen (inmeters)</label><div class="row"><span class="small"><b>${esc(s.employee || 'geen actieve naam')}</b>${A.names().length > 1 ? ` <span class="mut">· ${A.names().length} namen opgeslagen</span>` : ''}</span><button class="btn sm" id="s-names">${ic('user')} Namen beheren</button></div></div>${f('s-addr', 'Adres', s.address)}${f('s-kvk', 'KvK-nummer', s.kvk)}${f('s-btw', 'Btw-nummer', s.vatNo)}${f('s-cl', 'Standaard aannemer / opdrachtgever', s.client, 'bijv. hoofdaannemer')}
-        <div><label>Logo op PDF's</label><div class="row"><span class="tiny mut">${s.logo ? 'Ingesteld' : 'Geen logo'}</span><label class="btn sm upl">Kiezen<input type="file" accept="image/png,image/jpeg" id="s-logo-in"></label>${s.logo ? '<button class="btn sm danger" id="s-logo-del">Verwijderen</button>' : ''}</div></div>
-      </div></div>
-      <div class="panel"><div class="ph"><h2>Tarieven (excl. btw)</h2></div><div class="pb"><div class="fg">
-        ${f('r-hour', 'Uurtarief netto uren (€)', money(r.hourRate), '0,00', 'decimal')}${f('r-travel', 'Tarief reisuren (€)', money(r.travelRate), 'leeg = niet factureren', 'decimal')}${f('r-km', 'Kilometertarief (€/km)', money(r.kmRate), '0,23', 'decimal')}${f('r-dp', "Per ingemeten DP (€)", money(r.perDp), 'leeg = niet', 'decimal')}${f('r-vat', 'Btw %', r.vat === undefined ? '21' : money(r.vat), '21', 'decimal')}
-        </div><p class="tiny mut" style="margin-top:8px">Alleen ingevulde tarieven verschijnen in de factuurspecificatie van de weekstaat. Uren worden exact op de minuut berekend.</p></div></div>
-      <div class="panel"><div class="ph"><h2>Verplichte foto's per werkdag</h2></div><div class="pb fg">${L.FOTO_CATS.map(([k, l]) => `<label class="chk"><input type="checkbox" data-req="${k}"${req.includes(k) ? ' checked' : ''}> ${esc(l)}</label>`).join('')}</div></div>
-      <div class="panel"><div class="ph"><h2>Opslag, synchronisatie en back-up</h2></div><div class="pb stack small">
-        <div>Status: <b id="s-sync"></b></div><div id="s-usage" class="mut"></div><div id="s-conf" class="mut"></div>
-        <p class="tiny mut">Alles wordt eerst op dit apparaat bewaard en daarna in je persoonlijke, beveiligde database. Zonder internet blijft alles lokaal staan tot er weer verbinding is.</p>
-        <div class="row"><button class="btn sm" id="s-flush">Nu synchroniseren</button><button class="btn sm" id="s-bk">${ic('dl')} Back-up (JSON)</button><label class="btn sm upl">Back-up terugzetten<input type="file" accept="application/json,.json" id="s-imp"></label><button class="btn sm" id="s-xls">${ic('xls')} Alles naar Excel</button></div><div id="s-imp-res"></div></div></div>
-      </div><div class="row" style="margin-top:12px;justify-content:flex-end"><button class="btn pri" id="s-save">Gegevens en tarieven opslaan</button></div>`;
+        <label class="chk"><input type="checkbox" data-stamp="hq"${st.hq ? ' checked' : ''}> Hoge kwaliteit (scherper, grotere bestanden)</label>`, 'Wat er onderaan elke foto van de camera komt te staan. Tijd en coördinaten staan er altijd op.')]);
+    secs.push(['bedrijf', 'Bedrijf', P('Jouw bedrijf (onderaannemer)', `<div class="fg">${f('s-comp', 'Bedrijfsnaam', s.company, 'bijv. Lucas Inmeetservice')}<div><label>Namen (inmeters)</label><div class="row"><span class="small"><b>${esc(s.employee || 'geen actieve naam')}</b>${A.names().length > 1 ? ` <span class="mut">· ${A.names().length} namen opgeslagen</span>` : ''}</span><button class="btn sm" id="s-names">${ic('user')} Namen beheren</button></div></div>${f('s-addr', 'Adres', s.address)}${f('s-kvk', 'KvK-nummer', s.kvk)}${f('s-btw', 'Btw-nummer', s.vatNo)}${f('s-cl', 'Standaard aannemer / opdrachtgever', s.client, 'bijv. hoofdaannemer')}
+        <div><label>Logo op PDF's</label><div class="row"><span class="tiny mut">${s.logo ? 'Ingesteld' : 'Geen logo'}</span><label class="btn sm upl">Kiezen<input type="file" accept="image/png,image/jpeg" id="s-logo-in"></label>${s.logo ? '<button class="btn sm danger" id="s-logo-del">Verwijderen</button>' : ''}</div></div></div>`) +
+      P('Tarieven (excl. btw)', `<div class="fg">${f('r-hour', 'Uurtarief netto uren (€)', money(r.hourRate), '0,00', 'decimal')}${f('r-travel', 'Tarief reisuren (€)', money(r.travelRate), 'leeg = niet factureren', 'decimal')}${f('r-km', 'Kilometertarief (€/km)', money(r.kmRate), '0,23', 'decimal')}${f('r-dp', "Per ingemeten DP (€)", money(r.perDp), 'leeg = niet', 'decimal')}${f('r-vat', 'Btw %', r.vat === undefined ? '21' : money(r.vat), '21', 'decimal')}</div>`, 'Alleen ingevulde tarieven verschijnen in de factuurspecificatie van de weekstaat. Uren worden exact op de minuut berekend.') +
+      '<div class="row" style="justify-content:flex-end"><button class="btn pri" id="s-save">Bedrijf en tarieven opslaan</button></div>']);
+    secs.push(['weergave', 'Weergave', P('Weergave', `<div><label>Thema</label><div class="seg" id="s-theme">${[['auto', 'Automatisch'], ['light', 'Licht'], ['dark', 'Donker']].map(([k, l]) => `<button data-t="${k}" class="${(localStorage.getItem('gw-theme') || 'auto') === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+        <div><label>Tekstgrootte</label><div class="seg" id="s-size"><button data-z="" class="${localStorage.getItem('gw-big') ? '' : 'on'}">Normaal</button><button data-z="1" class="${localStorage.getItem('gw-big') ? 'on' : ''}">Groot (buiten, met handschoenen)</button></div></div>`)]);
+    secs.push(['opslag', 'Opslag', P('Synchronisatie', `<div class="small">Status: <b id="s-sync"></b></div><div id="s-usage" class="small mut"></div><div id="s-conf" class="small mut"></div><div class="row"><button class="btn sm" id="s-flush">Nu synchroniseren</button></div>`, 'Alles wordt eerst op dit apparaat bewaard en daarna in je beveiligde database. Zonder internet blijft alles lokaal staan tot er weer verbinding is.') +
+      P('Back-up en export', `<div class="row"><button class="btn sm" id="s-bk">${ic('dl')} Back-up (JSON)</button><label class="btn sm upl">Back-up terugzetten<input type="file" accept="application/json,.json" id="s-imp"></label><button class="btn sm" id="s-xls">${ic('xls')} Alles naar Excel</button></div><div id="s-imp-res"></div>`, 'Bij terugzetten blijven nieuwere gegevens behouden; er wordt niets verwijderd.')]);
+    let cur = sessionStorage.getItem('gw-set') || 'account'; if (!secs.some(([k]) => k === cur)) cur = 'account';
+    el.innerHTML = pagehead('Instellingen', '', `<button class="btn sm" id="s-help">${ic('help')} Uitleg</button>`) +
+      `<div class="set"><nav class="set-nav" role="tablist">${secs.map(([k, l]) => `<button role="tab" data-sec="${k}" class="${k === cur ? 'on' : ''}">${l}</button>`).join('')}</nav>
+      <div class="set-body">${secs.map(([k, l, h]) => `<section class="set-sec stack" data-sec="${k}"${k === cur ? '' : ' hidden'}><h2 class="set-h">${l}</h2>${h}</section>`).join('')}</div></div>`;
+    $$('.set-nav [data-sec]', el).forEach((bt) => bt.addEventListener('click', () => {
+      sessionStorage.setItem('gw-set', bt.dataset.sec);
+      $$('.set-nav [data-sec]', el).forEach((x) => x.classList.toggle('on', x === bt));
+      $$('.set-sec', el).forEach((x) => { x.hidden = x.dataset.sec !== bt.dataset.sec; });
+      bt.scrollIntoView({ block: 'nearest', inline: 'center' });
+    }));
     renderSync(); this.refresh(); this.loadUsage();
     const num = (id) => { let v = $('#' + id).value.trim(); if (v.includes(',')) v = v.replace(/\./g, '').replace(',', '.'); return v === '' ? null : (Number.isFinite(Number(v)) ? Number(v) : null); };
     $('#s-save').addEventListener('click', async () => {

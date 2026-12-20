@@ -209,9 +209,9 @@ VIEWS.account = {
     el.innerHTML = `<div class="ov"><header class="ov-h"><div><h1>Account</h1></div></header><div class="panel"><div class="pb stack"><div><b>${esc(C.me.name || '')}</b><div class="mut">${esc(C.email)} · ${C.viewer ? 'meekijker' : 'inmeter'}${C.me.admin ? ' · beheerder' : ''}</div></div>
       <p class="small mut">Je ziet live alle projecten, DP's, foto's, incheck en uitcheck van het team. Meekijkers kunnen niets wijzigen.</p>
       ${C.roleSwitch()}
-      <div class="row"><a class="btn" href="#hulp">Uitleg</a><button class="btn" id="ac-out">Uitloggen</button></div>${C.teams ? '<div class="teamcard" id="tm-card"></div>' : ''}${A.accountActions()}</div></div></div>`;
+      <div class="row"><a class="btn" href="#hulp">Uitleg</a><button class="btn" id="ac-out">Uitloggen</button></div>${A.accountActions()}</div></div>${C.teams ? '<h2 class="set-h" style="margin-top:16px">Teams</h2><div id="teams-box" class="stack"><span class="mut">Teams laden…</span></div>' : ''}</div>`;
     C.bindRoleSwitch(el); A.bindAccountActions(el);
-    if (C.teams) C.teamInfo().then((t) => { const c = $('#tm-card', el); if (c && t) c.innerHTML = `<div class="tc-row"><div><span class="lbl">Team</span><b>${esc(t.name)}</b></div></div>`; }).catch(() => {});
+    const tb = $('#teams-box', el); if (tb) A.bindTeams(tb);
     $('#ac-out').addEventListener('click', () => C.signOut());
   },
 };
