@@ -111,7 +111,7 @@
     const ctx = make(jsPDF, autoTable, {
       title: `Werkrapport ${L.fmtDateShort(w.date)}`, subject: `Werkrapport ${L.fmtDateShort(w.date)}`, employee: s.employee, company: s.company, logo: opt.logo,
       headerRight: `Werkrapport · ${L.fmtDateShort(w.date)}`,
-      footerLeft: `${s.company || s.employee || ''}${s.company || s.employee ? ' · ' : ''}Werkrapport ${L.fmtDateShort(w.date)} · versie ${opt.version || 1}`,
+      footerLeft: `${s.company || s.employee || ''}${s.company || s.employee ? ' · ' : ''}Werkrapport ${L.fmtDateShort(w.date)}`,
     });
     ctx.compact = true; ctx.y = 27;
     title(ctx, 'Werkrapport', `${projName !== ontbr ? projName + ' · ' : ''}${L.fmtDateLong(w.date)} · week ${k.week}`);
@@ -203,7 +203,7 @@
     const s = opt.settings || {}, pr = opt.project || null;
     const ctx = make(jsPDF, autoTable, {
       orientation: 'landscape', title: opt.title, employee: s.employee, company: s.company, logo: opt.logo, headerRight: opt.headerRight,
-      footerLeft: `${s.company || s.employee || ''}${s.company || s.employee ? ' · ' : ''}${opt.title} · gegenereerd ${L.fmtTimestamp(opt.generatedAt || Date.now())} · versie ${opt.version || 1}`,
+      footerLeft: `${s.company || s.employee || ''}${s.company || s.employee ? ' · ' : ''}${opt.title} · gegenereerd ${L.fmtTimestamp(opt.generatedAt || Date.now())}`,
     });
     ctx.cols = 6; ctx.compact = true; ctx.y = 25;
     const days = opt.days.filter((d) => !d.deleted).sort((a, b) => a.date.localeCompare(b.date));
@@ -254,33 +254,33 @@
       const dps = gs.length ? gs.map((g) => (gs.length > 1 && g.project ? g.project + ': ' : '') + g.rows.map((r) => r.code).join(', ')).join('\n') : '-';
       const who = multiName && opt.nameOf(d) ? '\n' + opt.nameOf(d) : '';
       return [L.fmtDateShort(d.date) + '\n' + L.dayName(d.date).slice(0, 2), (opt.projectName(d) || '-') + who, dps, T(d, 'departHome'), T(d, 'arriveSite'), T(d, 'endWork'), T(d, 'arriveHome'),
-        ...(hasP ? [c.pausesRegistered ? L.fmtDur(c.pauses) : '-'] : []), c.netWork === null ? '-' : L.fmtDur(c.netWork), c.netWork === null ? '-' : L.fmtHoursDec(c.netWork), c.travelTotal === null || c.travelPartial ? '-' : L.fmtDur(c.travelTotal), c.km === null ? '-' : km(c.km)];
+        ...(hasP ? [c.pausesRegistered ? L.fmtDur(c.pauses) : '-'] : []), c.netWork === null ? '-' : L.fmtDur(c.netWork), c.travelTotal === null || c.travelPartial ? '-' : L.fmtDur(c.travelTotal), c.km === null ? '-' : km(c.km)];
     };
     const body = [];
     if (opt.kind === 'week') {
       for (let i = 0; i < 7; i++) {
         const iso = L.addDays(opt.monday, i);
         const ds = days.filter((d) => d.date === iso);
-        if (!ds.length) { if (i < 5) body.push([L.fmtDateShort(iso) + '\n' + L.dayName(iso).slice(0, 2), { content: 'geen werkdag', colSpan: hasP ? 11 : 10, styles: { textColor: GREY, fontStyle: 'italic' } }]); continue; }
+        if (!ds.length) { if (i < 5) body.push([L.fmtDateShort(iso) + '\n' + L.dayName(iso).slice(0, 2), { content: 'geen werkdag', colSpan: hasP ? 10 : 9, styles: { textColor: GREY, fontStyle: 'italic' } }]); continue; }
         ds.forEach((d) => body.push(rowFor(d)));
       }
     } else days.forEach((d) => body.push(rowFor(d)));
     const R = { halign: 'right' };
     table(ctx, {
-      head: [['Datum', (nProj > 1 ? 'Projecten' : 'Project') + (multiName ? ' / inmeter' : ''), "DP's", 'Vertrek', 'Aankomst', 'Einde', 'Thuis', ...(hasP ? ['Pauze'] : []), 'Werkuren', 'Dec.', 'Reistijd', 'Km']],
+      head: [['Datum', (nProj > 1 ? 'Projecten' : 'Project') + (multiName ? ' / inmeter' : ''), "DP's", 'Vertrek', 'Aankomst', 'Einde', 'Thuis', ...(hasP ? ['Pauze'] : []), 'Werkuren', 'Reistijd', 'Km']],
       styles: { fontSize: 8, cellPadding: 1.6 },
-      columnStyles: Object.assign({ 0: { cellWidth: 19 }, 1: { cellWidth: 34 }, 2: { cellWidth: hasP ? 78 : 90, fontSize: 7.4 }, 3: R, 4: R, 5: R, 6: R, 7: R, 8: R, 9: R, 10: R, 11: R }, { [hasP ? 8 : 7]: { halign: 'right', fontStyle: 'bold' } }),
+      columnStyles: Object.assign({ 0: { cellWidth: 19 }, 1: { cellWidth: 34 }, 2: { cellWidth: hasP ? 78 : 90, fontSize: 7.4 }, 3: R, 4: R, 5: R, 6: R, 7: R, 8: R, 9: R, 10: R }, { [hasP ? 8 : 7]: { halign: 'right', fontStyle: 'bold' } }),
       body,
-      foot: [[{ content: 'Totaal', colSpan: 7 }, ...(hasP ? [{ content: L.fmtDur(agg.pauses), styles: R }] : []), { content: L.fmtDur(agg.net), styles: R }, { content: L.fmtHoursDec(agg.net), styles: R }, { content: L.fmtDur(agg.travel), styles: R }, { content: km(agg.km), styles: R }]],
+      foot: [[{ content: 'Totaal', colSpan: 7 }, ...(hasP ? [{ content: L.fmtDur(agg.pauses), styles: R }] : []), { content: L.fmtDur(agg.net), styles: R }, { content: L.fmtDur(agg.travel), styles: R }, { content: km(agg.km), styles: R }]],
     });
     if (opt.kind === 'month') {
       const weeks = new Map();
       for (const d of days) { const k = L.isoWeek(d.date); const key = k.weekYear + '-' + String(k.week).padStart(2, '0'); if (!weeks.has(key)) weeks.set(key, { k, days: [] }); weeks.get(key).days.push(d); }
       heading(ctx, 'Subtotalen per week');
       table(ctx, {
-        head: [['Week', 'Werkdagen', 'Werkuren', 'Decimaal', 'Reistijd', 'Km', "DP's"]],
-        columnStyles: { 1: R, 2: R, 3: R, 4: R, 5: R, 6: R },
-        body: [...weeks.values()].map(({ k, days: ds }) => { const a = L.aggregate(ds); return [`Week ${k.week} (${k.weekYear})`, String(a.days), L.fmtDur(a.net), L.fmtHoursDec(a.net), L.fmtDur(a.travel), km(a.km), String(a.uniqueCodes)]; }),
+        head: [['Week', 'Werkdagen', 'Werkuren', 'Reistijd', 'Km', "DP's"]],
+        columnStyles: { 1: R, 2: R, 3: R, 4: R, 5: R },
+        body: [...weeks.values()].map(({ k, days: ds }) => { const a = L.aggregate(ds); return [`Week ${k.week} (${k.weekYear})`, String(a.days), L.fmtDur(a.net), L.fmtDur(a.travel), km(a.km), String(a.uniqueCodes)]; }),
       });
     }
     if (per.size) {
@@ -310,7 +310,6 @@
         });
       }
     }
-    paragraph(ctx, 'Uren zijn berekend uit de exact ingevoerde tijden, zonder afronding. Werkuren = tijd op locatie minus geregistreerde pauzes.', { size: 8, color: GREY });
     decorate(ctx);
     return ctx.doc;
   }
