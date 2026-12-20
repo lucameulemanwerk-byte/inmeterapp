@@ -91,7 +91,7 @@ function dayHtml(d, key) {
   return `<div class="lday">
     <div class="lrow"><span class="lst ${s.k}"><i></i>${esc(s.txt)}</span><span class="mut small">${esc(L.dayName(d.date).slice(0, 2))} ${esc(L.fmtDateShort(d.date).slice(0, 5))}${d.projects.length ? ' · ' + esc(d.projects.join(', ')) : ''}</span></div>
     ${checkRow(d, key)}
-    ${tl ? `<div class="ltimes">${tl}${d.net !== null && d.net !== undefined ? `<span><em>Netto</em> ${esc(L.fmtDur(d.net))}</span>` : ''}</div>` : ''}
+    ${tl ? `<div class="ltimes">${tl}${d.net !== null && d.net !== undefined ? `<span><em>Werkuren</em> ${esc(L.fmtDur(d.net))}</span>` : ''}</div>` : ''}
     ${d.dps.length ? `<div class="ldps"><span class="mut small">${plural(d.dps.length, 'DP', "DP's")}${up ? ` · ${up} geüpload` : ''}</span>${d.dps.map((x) => `<span class="ldp groen" title="${esc(x.p)}">${esc(x.c)}</span>`).join('')}</div>` : ''}
     ${d.photos.length ? `<div class="lphotos">${d.photos.map((p, i) => photoHtml(p, i, key)).join('')}</div>` : ''}
     ${d.note ? `<p class="lnote">${esc(d.note)}</p>` : ''}

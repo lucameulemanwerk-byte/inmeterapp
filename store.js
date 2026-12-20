@@ -163,10 +163,10 @@
   // Kleine versie (400px) voor lijsten en overzichten: scheelt veel data bij meekijkers
   S.makeThumb = async function (blob) {
     try {
-      const bmp = await createImageBitmap(blob); const k = Math.min(1, 400 / Math.max(bmp.width, bmp.height));
+      const bmp = window.GPSCAM && window.GPSCAM.decode ? await window.GPSCAM.decode(blob, 400) : await createImageBitmap(blob); const k = Math.min(1, 400 / Math.max(bmp.width, bmp.height));
       const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
       c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); if (bmp.close) bmp.close();
-      return await new Promise((res) => c.toBlob((b) => res(b), 'image/jpeg', 0.72));
+      const out = await new Promise((res) => c.toBlob((b) => res(b), 'image/jpeg', 0.72)); c.width = c.height = 0; return out;
     } catch (e) { return null; }
   };
   S.putThumb = async function (blob, name) { const t = await S.makeThumb(blob); return t ? S.putBlob(t, 'thumb-' + (name || 'foto.jpg')) : null; };
@@ -219,6 +219,8 @@
         const data = item.data === null ? null : clone(item.data);
         const uploaded = [];
         if (S.assets && data) await uploadPending(data, uploaded);
+        // Geüploade bestanden direct onthouden: bij een fout daarna wordt niet opnieuw (dubbel) geüpload.
+        if (uploaded.length && S.outbox.get(key) === item) { mergeAssetIds(item.data, data); try { await idbPut('outbox', item); } catch (e) { /* */ } }
         // Conflictcontrole: is het document elders gewijzigd sinds onze laatste bekende versie?
         if (item.base && data) {
           try {

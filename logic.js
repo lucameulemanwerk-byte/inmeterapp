@@ -267,7 +267,7 @@
     const c = computeDay(w), t = w.times || {};
     const f = { datum: fmtDateLong(w.date), weeknummer: isoWeek(w.date).week, tijden: {}, berekend: {}, dpsPerProject: [], opmerkingen: [] };
     for (const [k, l] of TIJDVELDEN) if (t[k]) f.tijden[l] = t[k];
-    if (c.netWork !== null) f.berekend['Netto werktijd'] = fmtDur(c.netWork);
+    if (c.netWork !== null) f.berekend['Werkuren'] = fmtDur(c.netWork);
     if (c.pausesRegistered) f.berekend['Pauze'] = fmtDur(c.pauses);
     if (c.travelTotal !== null && !c.travelPartial) f.berekend['Reistijd'] = fmtDur(c.travelTotal);
     if (c.km !== null) f.berekend['Kilometers'] = c.km;
@@ -285,7 +285,7 @@
     const num = (v) => (typeof v === 'number' && !Number.isNaN(v) && v > 0 ? v : 0);
     const cents = (v) => Math.round(v * 100) / 100;
     const lines = [];
-    if (num(rates.hourRate)) lines.push({ key: 'uren', label: 'Gewerkte uren (netto)', qty: a.net / 60, unit: 'uur', rate: rates.hourRate, amount: cents(a.net / 60 * rates.hourRate), note: '' });
+    if (num(rates.hourRate)) lines.push({ key: 'uren', label: 'Werkuren', qty: a.net / 60, unit: 'uur', rate: rates.hourRate, amount: cents(a.net / 60 * rates.hourRate), note: '' });
     if (num(rates.travelRate)) lines.push({ key: 'reis', label: 'Reisuren', qty: a.travel / 60, unit: 'uur', rate: rates.travelRate, amount: cents(a.travel / 60 * rates.travelRate), note: '' });
     if (num(rates.kmRate)) lines.push({ key: 'km', label: 'Kilometers', qty: a.km, unit: 'km', rate: rates.kmRate, amount: cents(a.km * rates.kmRate), note: '' });
     if (num(rates.perDp)) { const dps = new Set(); for (const d of days) for (const r of d.tpRows || []) { const c2 = normCode(r.code); if (c2) dps.add(c2); } lines.push({ key: 'dp', label: "Ingemeten DP's", qty: dps.size, unit: 'DP', rate: rates.perDp, amount: cents(dps.size * rates.perDp), note: '' }); }

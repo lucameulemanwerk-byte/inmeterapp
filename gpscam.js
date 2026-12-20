@@ -117,11 +117,50 @@
   }
 
   /* ---------- Tekenen ---------- */
-  async function decode(file) {
+  // Afmetingen en draaiing uit de JPEG-kop lezen (zonder de hele foto te openen).
+  async function jpegInfo(file) {
+    try {
+      const b = new Uint8Array(await file.slice(0, 262144).arrayBuffer());
+      if (b[0] !== 0xFF || b[1] !== 0xD8) return null;
+      let i = 2, orient = 1, w = 0, h = 0;
+      while (i + 9 < b.length) {
+        if (b[i] !== 0xFF) { i++; continue; }
+        const m = b[i + 1], len = (b[i + 2] << 8) | b[i + 3];
+        if (m === 0xE1 && b[i + 4] === 0x45 && b[i + 5] === 0x78) { // Exif
+          const t = i + 10, le = b[t] === 0x49, r16 = (o) => le ? b[o] | (b[o + 1] << 8) : (b[o] << 8) | b[o + 1], r32 = (o) => le ? (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0 : ((b[o] << 24) | (b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3]) >>> 0;
+          const ifd = t + r32(t + 4), n = r16(ifd);
+          for (let k = 0; k < n && ifd + 2 + k * 12 + 10 < b.length; k++) { const e = ifd + 2 + k * 12; if (r16(e) === 0x0112) orient = r16(e + 8); }
+        }
+        if ((m >= 0xC0 && m <= 0xC3) || (m >= 0xC5 && m <= 0xC7) || (m >= 0xC9 && m <= 0xCB) || (m >= 0xCD && m <= 0xCF)) { h = (b[i + 5] << 8) | b[i + 6]; w = (b[i + 7] << 8) | b[i + 8]; break; }
+        if (m === 0xDA) break;
+        i += 2 + len;
+      }
+      if (!w || !h) return null;
+      return orient >= 5 && orient <= 8 ? { w: h, h: w } : { w, h };
+    } catch (e) { return null; }
+  }
+  // Foto openen op de maat die nodig is. Een volle 50 MP-foto kost honderden MB geheugen en laat telefoons crashen.
+  async function decode(file, maxPx) {
+    const info = maxPx ? await jpegInfo(file) : null;
+    if (info) {
+      const sc = Math.min(1, maxPx / Math.max(info.w, info.h));
+      try { return await createImageBitmap(file, { imageOrientation: 'from-image', resizeWidth: Math.max(1, Math.round(info.w * sc)), resizeHeight: Math.max(1, Math.round(info.h * sc)), resizeQuality: 'high' }); } catch (e) { /* oudere browser */ }
+    }
     try { return await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch (e) { /* val terug op <img> */ }
     const u = URL.createObjectURL(file);
     try { return await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = u; }); } finally { setTimeout(() => URL.revokeObjectURL(u), 1000); }
   }
+  // Klein voorbeeld (voor het scherm), zonder de volle foto in het geheugen te houden.
+  async function preview(file, maxPx) {
+    const img = await decode(file, maxPx || 900);
+    const c = document.createElement('canvas'); const sc = Math.min(1, (maxPx || 900) / Math.max(img.width, img.height));
+    c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); if (img.close) img.close();
+    const blob = await new Promise((res) => c.toBlob(res, 'image/jpeg', 0.8)); c.width = c.height = 0;
+    return blob ? URL.createObjectURL(blob) : null;
+  }
+  // Eén foto tegelijk verwerken: voorkomt vastlopen als je snel achter elkaar fotografeert.
+  let chain = Promise.resolve();
+  const one = (fn) => { const p = chain.then(fn, fn); chain = p.catch(() => {}); return p; };
   function fit(ctx, txt, max) {
     if (ctx.measureText(txt).width <= max) return txt;
     let s = txt; while (s.length > 1 && ctx.measureText(s + '…').width > max) s = s.slice(0, -1);
@@ -140,11 +179,14 @@
    * Maakt de gestempelde foto.
    * info: { geo, at(ms), note, label }   geeft { blob, addr }
    */
-  async function stamp(file, info) {
+  function stamp(file, info) { return one(() => stampNow(file, info)); }
+  async function stampNow(file, info) {
     const g = info.geo || null, at = info.at || Date.now();
     const opt = (window.Store && window.Store.settings && window.Store.settings().stamp) || {};
     const showMap = opt.map !== false, showAddr = opt.addr !== false, maxPx = opt.hq ? 3200 : 2200, q = opt.hq ? 0.93 : 0.9;
-    const [img, { addr: addr0, map: map0 }] = await Promise.all([decode(file), prep(g)]);
+    // Adres en kaartje: wat binnen 3 s klaar is (meestal al vooraf geladen); de foto wacht er niet langer op.
+    const prepped = Promise.race([prep(g), new Promise((r) => setTimeout(() => r({ addr: null, map: null }), 3000))]);
+    const [img, { addr: addr0, map: map0 }] = await Promise.all([decode(file, maxPx), prepped]);
     const addr = showAddr ? addr0 : null, map = showMap ? map0 : null;
     const iw = img.width, ih = img.height, sc = Math.min(1, maxPx / Math.max(iw, ih));
     const w = Math.round(iw * sc), h = Math.round(ih * sc);
@@ -184,10 +226,10 @@
     ctx.textBaseline = 'top';
     for (const [t, px, wt, col] of used) { ctx.font = font(px, wt); ctx.fillStyle = col; ctx.fillText(fit(ctx, t, tw), tx, y + px * 0.12); y += px * 1.32; }
 
-    const raw = await new Promise((res) => c.toBlob(res, 'image/jpeg', q));
+    const raw = await new Promise((res) => c.toBlob(res, 'image/jpeg', q)); c.width = c.height = 0; // geheugen direct vrijgeven
     if (!raw) throw new Error('Foto kon niet worden gemaakt');
     return { blob: await withExif(raw, g, at), addr };
   }
 
-  window.GPSCAM = { stamp, prep, reverse, stampTime, exifSegment, withExif };
+  window.GPSCAM = { stamp, preview, decode, jpegInfo, prep, reverse, stampTime, exifSegment, withExif };
 })();

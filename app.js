@@ -87,6 +87,8 @@ function rowProject(r, w) {
 const rowProjName = (w) => (r) => { const p = rowProject(r, w); return p ? p.name : (w.projectName || ''); };
 const dayProjects = (w) => { const out = []; for (const r of w.tpRows || []) { if (!L.normCode(r.code)) continue; const p = rowProject(r, w); const n = p ? p.name : ''; if (n && !out.includes(n)) out.push(n); } if (!out.length) { const p = projOf(w); if (p) out.push(p.name); else if (w.projectName) out.push(w.projectName); } return out; };
 const projName = (w) => dayProjects(w).join(', ');
+// Aannemers/opdrachtgevers van alle projecten van een werkdag (uit Projecten, veld Aannemer / opdrachtgever).
+const dayClients = (w) => { const out = []; const add = (p) => { const c = p && (p.client || '').trim(); if (c && !out.includes(c)) out.push(c); }; for (const r of w.tpRows || []) if (L.normCode(r.code)) add(rowProject(r, w)); add(projOf(w)); return out; };
 // DP-status bijwerken in de DP-lijst (kaart): geüpload met datum
 async function markDp(code, projectId, status, date) {
   const c = L.normCode(code); if (!c || !/^[A-Z0-9][A-Z0-9_.\-]*$/.test(c)) return;
@@ -206,11 +208,13 @@ function deviceGeo() {
     navigator.geolocation.getCurrentPosition((p) => finish(fixOf(p)), () => { if (rough) finish(rough); }, { enableHighAccuracy: true, timeout: 9000, maximumAge: 30000 });
     // Grof/gecachet: snel antwoord als nauwkeurig lang duurt.
     navigator.geolocation.getCurrentPosition((p) => { rough = fixOf(p); if (rough && rough.acc && rough.acc <= 60) setTimeout(() => finish(rough), 1200); }, () => {}, { enableHighAccuracy: false, timeout: 3000, maximumAge: 300000 });
-    setTimeout(() => { if (rough && (!rough.acc || rough.acc <= 150)) finish(rough); }, 4000);
+    setTimeout(() => { if (rough && (!rough.acc || rough.acc <= 150)) finish(rough); }, 2500);
     setTimeout(() => finish(rough), 9500);
   }).finally(() => { geoBusy = null; });
   return geoBusy;
 }
+// Laatst bekende locatie (bijv. als de GPS even traag is).
+function lastGeo(maxAge) { return lastFix && Date.now() - lastFix.at < (maxAge || 600000) ? { ...lastFix } : null; }
 // Opwarmen zodra de app opent of terugkomt, alleen als locatie al is toegestaan (geen vraag aan de gebruiker).
 async function geoWarm() {
   try {
@@ -432,7 +436,7 @@ VIEWS.dashboard = {
         <section class="today">${todayHtml}</section>
         <nav class="minor"><button data-qdp>${ic('plus')} DP's</button><button data-qproj>${ic('plus')} Project</button><a href="#archief">${ic('archive')} Archief</a></nav>
         <section class="dsec"><h2>Week ${k.week} <span class="mut">${esc(L.fmtDateShort(mon).slice(0, 5))} – ${esc(L.fmtDateShort(L.addDays(mon, 6)).slice(0, 5))}</span><a class="more" href="#week">Weekstaat</a></h2>
-          <div class="stats">${stat('Netto', L.fmtDur(aW.net), !aW.net, aW.days ? nWord(aW.days, 'werkdag', 'werkdagen') : '')}${stat('Reistijd', L.fmtDur(aW.travel), !aW.travel)}${stat('Km', kmS(aW.km), !aW.km)}${stat("DP's", String(aW.uniqueCodes), !aW.uniqueCodes)}</div>
+          <div class="stats">${stat('Werkuren', L.fmtDur(aW.net), !aW.net, aW.days ? nWord(aW.days, 'werkdag', 'werkdagen') : '')}${stat('Reistijd', L.fmtDur(aW.travel), !aW.travel)}${stat('Km', kmS(aW.km), !aW.km)}${stat("DP's", String(aW.uniqueCodes), !aW.uniqueCodes)}</div>
           <div class="week">${rows}</div></section>
       </div><div>${side || ''}</div></div></div>`;
     renderSync();
@@ -471,5 +475,5 @@ function showHelp() {
     <p class="tiny mut">Zonder internet gaat alles gewoon door; de app stuurt het later.</p>
     <div class="acts"><a class="btn" href="#hulp" data-close>Volledige uitleg</a><button class="btn pri" data-close>Begrepen</button></div>`);
 }
-window.APP = { current: () => current && current.name, setTheme, setBig, showHelp, nWord, todayStatus, STANDALONE, names, activeName, nameOf, setNames, pickName, nameOpts, askNewName, fileGeo, deviceGeo, photosGeo, setDpGeo, GEO_SRC, geoLink, addDps, rowProject, rowProjName, dayProjects, markDp, $, $$, esc, ic, MISS, dur, kmS, kmTxt, toast, modal, closeModal, confirmBox, saveFile, workdays, projects, projOf, projName, lastVersion, ensureTpCode, projectForCode, VIEWS, pagehead, topbar: pagehead, renderSync, newWorkday, duplicateWorkday, loadScript, pdfLibs, CAP, route, rerender, kpi, statusBadge, dpBadge, codesHtml, dpStatus };
+window.APP = { current: () => current && current.name, setTheme, setBig, showHelp, nWord, todayStatus, STANDALONE, names, activeName, nameOf, setNames, pickName, nameOpts, askNewName, fileGeo, deviceGeo, lastGeo, photosGeo, setDpGeo, GEO_SRC, geoLink, addDps, rowProject, rowProjName, dayProjects, dayClients, markDp, $, $$, esc, ic, MISS, dur, kmS, kmTxt, toast, modal, closeModal, confirmBox, saveFile, workdays, projects, projOf, projName, lastVersion, ensureTpCode, projectForCode, VIEWS, pagehead, topbar: pagehead, renderSync, newWorkday, duplicateWorkday, loadScript, pdfLibs, CAP, route, rerender, kpi, statusBadge, dpBadge, codesHtml, dpStatus };
 }

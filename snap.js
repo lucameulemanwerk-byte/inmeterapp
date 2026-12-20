@@ -44,13 +44,18 @@ async function take(file, from) {
   if (!file) return;
   if (VIEWS_dag() && VIEWS_dag().flush) await VIEWS_dag().flush();
   const w0 = target(), sug = suggest(w0);
-  const url = URL.createObjectURL(file);
-  const gp = (async () => (geoP ? await geoP : null) || (await A.deviceGeo()) || (await A.fileGeo(file)))();
+  let url = '';
+  // Locatie: niet langer dan 3 s wachten; anders de laatst bekende locatie of die uit de foto.
+  const gp = (async () => {
+    const live = (async () => (geoP ? await geoP : null) || (await A.deviceGeo()))();
+    const g = await Promise.race([live, new Promise((r) => setTimeout(() => r(null), 3000))]);
+    return g || (await A.fileGeo(file)) || A.lastGeo(120000) || (await Promise.race([live, new Promise((r) => setTimeout(() => r(null), 5000))]));
+  })();
   geoP = null;
   const codes = openDps(w0);
   const btn = (k) => `<button class="sa${k === sug ? ' sug' : ''}" data-act="${k}">${SVG[k]}<span><b>${ACTS[k].t}</b><small>${esc(ACTS[k].s)}${ACTS[k].time ? ' · ' + esc(L.nowHHMM()) : ''}</small></span></button>`;
   modal(`<div class="snap">
-    <div class="snap-prev"><img src="${esc(url)}" alt="Foto"><span class="snap-loc" id="sn-loc">${ic('pin')} Locatie zoeken…</span></div>
+    <div class="snap-prev"><img alt="Foto" id="sn-img"><span class="snap-loc" id="sn-loc">${ic('pin')} Locatie zoeken…</span></div>
     <h2>Wat is deze foto?</h2>
     <div class="snap-acts">${btn('in')}${btn('dp')}${btn('werk')}${btn('uit')}</div>
     <div class="snap-dp" id="sn-dp" hidden>
@@ -60,6 +65,7 @@ async function take(file, from) {
       ${codes.length ? `<div class="snap-chips">${codes.map((c) => `<button class="chip" data-code="${esc(c)}">${esc(c)}</button>`).join('')}</div>` : ''}
     </div>
     <div class="acts"><button class="btn" data-close>Annuleren</button></div></div>`);
+  (window.GPSCAM && window.GPSCAM.preview ? window.GPSCAM.preview(file) : Promise.resolve(URL.createObjectURL(file))).then((u) => { url = u || ''; const im = $('#sn-img'); if (im && u) im.src = u; else if (u) URL.revokeObjectURL(u); }).catch(() => {});
   let done = false;
   gp.then(async (g) => {
     const el = $('#sn-loc'); if (!el) return;
@@ -74,7 +80,7 @@ async function take(file, from) {
     const b = $(`.sa[data-act="${act}"]`); if (b) b.classList.add('busy');
     try { await save(file, act, code, await gp); closeModal(true); }
     catch (e) { done = false; $$('.snap button').forEach((x) => { x.disabled = false; }); toast('Foto opslaan mislukt: ' + (e && e.message || e), true); }
-    finally { URL.revokeObjectURL(url); }
+    finally { if (url) URL.revokeObjectURL(url); }
   };
   $$('.sa').forEach((b) => b.addEventListener('click', () => {
     if (b.dataset.act !== 'dp') { go(b.dataset.act); return; }

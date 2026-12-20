@@ -31,8 +31,8 @@ window.CLOUD_CONFIG = window.CLOUD_CONFIG || { url: 'https://ddwvbmpcaofxqtnxyzf
       if (channel) return;
       channel = sb.channel('docs-' + uid)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'docs' }, (p) => {
-          const sc = (p.new && p.new.scope) || (p.old && p.old.scope); const set = sc && listeners.get(sc);
-          if (set) for (const fn of set) fn();
+          const op = p.old && p.old.path; const sc = (p.new && p.new.scope) || (p.old && p.old.scope) || (op ? op.slice(0, op.lastIndexOf('/')) : ''); const set = sc && listeners.get(sc);
+          if (set) for (const fn of set) fn(p);
         })
         .subscribe((st) => { if (st === 'SUBSCRIBED') for (const set of listeners.values()) for (const fn of set) fn(); });
     }
@@ -50,20 +50,27 @@ window.CLOUD_CONFIG = window.CLOUD_CONFIG || { url: 'https://ddwvbmpcaofxqtnxyzf
       return {
         doc: (id) => docRef(collPath, scope, String(id)),
         onSnapshot(cb, onErr) {
-          let alive = true, t = null, busy = false, again = false;
+          // Eerst alles ophalen; daarna alleen de gewijzigde regel verwerken (geen volledige download bij elke wijziging van een collega).
+          let alive = true, t = null, te = null, busy = false, again = false, cache = null;
+          const emitNow = () => { if (alive && cache) cb({ docs: [...cache].map(([id, data]) => ({ id, data: () => data })), metadata: { fromCache: false } }); };
           const run = async () => {
             if (!alive) return; if (busy) { again = true; return; } busy = true;
-            try { const rows = await fetchScope(scope); if (alive) cb({ docs: rows.map((r) => ({ id: r.id, data: () => r.data })), metadata: { fromCache: false } }); }
+            try { const rows = await fetchScope(scope); if (alive) { cache = new Map(rows.map((r) => [r.id, r.data])); emitNow(); } }
             catch (e) { if (onErr) onErr(e); }
             finally { busy = false; if (again) { again = false; run(); } }
           };
-          const kick = () => { clearTimeout(t); t = setTimeout(run, 250); };
+          const kick = (p) => {
+            const ev = p && p.eventType;
+            if (cache && !busy && ev && ev !== 'DELETE' && p.new && p.new.id && p.new.data && typeof p.new.data === 'object') { cache.set(String(p.new.id), p.new.data); clearTimeout(te); te = setTimeout(emitNow, 120); return; }
+            if (cache && !busy && ev === 'DELETE' && p.old && (p.old.id || p.old.path)) { cache.delete(String(p.old.id || p.old.path.split('/').pop())); clearTimeout(te); te = setTimeout(emitNow, 120); return; }
+            clearTimeout(t); t = setTimeout(run, 250);
+          };
           if (!listeners.has(scope)) listeners.set(scope, new Set());
           listeners.get(scope).add(kick); ensureChannel(); run();
-          const onVis = () => { if (!document.hidden) kick(); };
-          document.addEventListener('visibilitychange', onVis); window.addEventListener('online', kick);
-          const iv = setInterval(kick, 60000); // vangnet als realtime even wegvalt
-          return () => { alive = false; clearInterval(iv); listeners.get(scope).delete(kick); document.removeEventListener('visibilitychange', onVis); window.removeEventListener('online', kick); };
+          const onVis = () => { if (!document.hidden) kick(); }; const onOn = () => kick();
+          document.addEventListener('visibilitychange', onVis); window.addEventListener('online', onOn);
+          const iv = setInterval(() => kick(), 120000); // vangnet als realtime even wegvalt
+          return () => { alive = false; clearInterval(iv); listeners.get(scope).delete(kick); document.removeEventListener('visibilitychange', onVis); window.removeEventListener('online', onOn); };
         },
       };
     }
@@ -309,26 +316,33 @@ window.CLOUD_CONFIG = window.CLOUD_CONFIG || { url: 'https://ddwvbmpcaofxqtnxyzf
 
   /* ---------- Hele team: alle werkdagen (voor het overzicht) ---------- */
   CLOUD.teamWorkdays = (cb) => {
-    const sb = CLOUD.sb; let alive = true, t = null;
+    const sb = CLOUD.sb; let alive = true, t = null, te = null, cache = null, busy = false;
+    const toW = (scope, id, data) => ({ ...data, id, uid: scope.split('/')[2] });
+    const emitNow = () => { if (alive && cache) cb([...cache.values()].filter((w) => !w.deleted)); };
     const run = async () => {
-      if (!alive) return;
+      if (!alive) return; busy = true;
       try {
-        const out = []; let from = 0;
+        const out = new Map(); let from = 0;
         for (;;) {
           const { data, error } = await sb.from('docs').select('scope,id,data').like('scope', 'data/users/%/app/workdays').range(from, from + 999);
-          if (error) throw error; out.push(...data); if (data.length < 1000) break; from += 1000;
+          if (error) throw error; for (const r of data) out.set(r.scope + '|' + r.id, toW(r.scope, r.id, r.data)); if (data.length < 1000) break; from += 1000;
         }
-        if (alive) cb(out.map((r) => ({ ...r.data, id: r.id, uid: r.scope.split('/')[2] })).filter((w) => !w.deleted));
+        cache = out; emitNow();
       } catch (e) { console.warn('team', e); if (alive) cb(null, e); }
+      finally { busy = false; }
     };
     const kick = () => { clearTimeout(t); t = setTimeout(run, 400); };
     const ch = sb.channel('team-' + Math.random().toString(36).slice(2)).on('postgres_changes', { event: '*', schema: 'public', table: 'docs' }, (p) => {
-      const sc = (p.new && p.new.scope) || (p.old && p.old.scope) || ''; if (/\/app\/workdays$/.test(sc) || sc === '*') kick();
+      const sc = (p.new && p.new.scope) || (p.old && p.old.scope) || '';
+      if (sc === '*') { kick(); return; }
+      if (!/\/app\/workdays$/.test(sc) && !(p.eventType === 'DELETE' && p.old && /\/app\/workdays\//.test(p.old.path || ''))) return;
+      if (cache && !busy && p.eventType !== 'DELETE' && p.new && p.new.data && typeof p.new.data === 'object') { cache.set(sc + '|' + p.new.id, toW(sc, String(p.new.id), p.new.data)); clearTimeout(te); te = setTimeout(emitNow, 150); return; }
+      kick();
     }).subscribe();
-    const iv = setInterval(kick, 60000); const onVis = () => { if (!document.hidden) kick(); };
+    const iv = setInterval(kick, 120000); const onVis = () => { if (!document.hidden) kick(); };
     document.addEventListener('visibilitychange', onVis);
     run();
-    return () => { alive = false; clearInterval(iv); document.removeEventListener('visibilitychange', onVis); try { sb.removeChannel(ch); } catch (e) { /* */ } };
+    return () => { alive = false; clearInterval(iv); clearTimeout(te); document.removeEventListener('visibilitychange', onVis); try { sb.removeChannel(ch); } catch (e) { /* */ } };
   };
 
   /* ---------- Meerdere teams (update 4). Zonder update 4 werkt alles zoals voorheen met één team. ---------- */

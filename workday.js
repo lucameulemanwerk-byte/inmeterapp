@@ -195,7 +195,7 @@ VIEWS.dag = {
       ${row('Reistijd heen', rng('departHome', 'arriveSite'), dur(c.travelOut))}
       ${row('Werktijd bruto', rng('arriveSite', 'endWork'), dur(c.workGross))}
       ${c.pausesRegistered ? row('Pauze', c.pauseCount + '×', dur(c.pauses)) : ''}
-      ${row('Netto werktijd', 'bruto − pauzes', dur(c.netWork), true)}
+      ${row('Werkuren', 'op locatie − pauzes', dur(c.netWork), true)}
       ${row('Tijd op locatie', rng('arriveSite', 'departSite'), dur(c.onSite))}
       ${row('Reistijd terug', rng('departSite', 'arriveHome'), dur(c.travelBack))}
       ${row('Reistijd totaal', 'heen + terug', dur(c.travelTotal, c.travelPartial))}
@@ -255,7 +255,8 @@ VIEWS.dag = {
     toast('Locatie en tijd worden op de foto gezet…');
     try {
       const warm = gpsWarm; gpsWarm = null;
-      let g = (warm ? await warm : null) || (await A.deviceGeo()) || (await A.fileGeo(f));
+      const live = (async () => (warm ? await warm : null) || (await A.deviceGeo()))();
+      let g = (await Promise.race([live, new Promise((r) => setTimeout(() => r(null), 3000))])) || (await A.fileGeo(f)) || A.lastGeo(120000) || (await Promise.race([live, new Promise((r) => setTimeout(() => r(null), 5000))]));
       const at = Date.now();
       const code = row ? L.normCode(row.code) : '';
       const hideName = (S.settings().stamp || {}).name === false;
@@ -399,7 +400,7 @@ A.buildDayPdf = async function (w, v) {
   const { jsPDF, autoTable } = await pdfLibs();
   const rowCode = (id) => { const r = (w.tpRows || []).find((x) => x.id === id); return r ? L.normCode(r.code) : ''; };
   const w2 = { ...w, photos: (w.photos || []).filter((p) => !p.deleted && p.inPdf !== false).map((p) => (p.tpRow ? { ...p, tpCode: rowCode(p.tpRow) || p.tpCode } : p)) };
-  const doc = await window.PDF.dayReport({ jsPDF, autoTable, loadImage: loadImageForPdf }, w2, { settings: { ...S.settings(), employee: A.nameOf(w) }, project: A.projOf(w), nameOf: A.rowProjName(w), projects: A.dayProjects(w), version: v, generatedAt: Date.now(), logo: await logoForPdf() });
+  const doc = await window.PDF.dayReport({ jsPDF, autoTable, loadImage: loadImageForPdf }, w2, { settings: { ...S.settings(), employee: A.nameOf(w) }, project: A.projOf(w), nameOf: A.rowProjName(w), projects: A.dayProjects(w), clients: A.dayClients(w), version: v, generatedAt: Date.now(), logo: await logoForPdf() });
   return doc.output('blob');
 };
 }

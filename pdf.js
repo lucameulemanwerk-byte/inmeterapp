@@ -117,13 +117,14 @@
     title(ctx, 'Werkrapport', `${projName !== ontbr ? projName + ' · ' : ''}${L.fmtDateLong(w.date)} · week ${k.week}`);
     const meta = [['Project' + (projList.length > 1 ? 'en' : ''), projName], ['Datum', `${L.dayName(w.date)} ${L.fmtDateShort(w.date)} · week ${k.week}`]];
     if (s.employee) meta.push(['Inmeter', s.employee]);
-    const cl = (project && project.client) || s.client; if (cl) meta.push(['Opdrachtgever', cl]);
+    const cls = (opt.clients && opt.clients.length) ? opt.clients : [(project && project.client) || s.client].filter(Boolean);
+    if (cls.length) meta.push([cls.length > 1 ? 'Aannemers / opdrachtgevers' : 'Aannemer / opdrachtgever', cls.join(', ')]);
     table(ctx, { theme: 'plain', styles: { fontSize: 10, cellPadding: 1.4 }, columnStyles: { 0: { textColor: GREY, cellWidth: 38 }, 1: { fontStyle: 'bold' } }, body: meta });
 
     // Tijden en kilometers: één blok
     const left = L.TIJDVELDEN.filter(([key]) => t[key]).map(([key, l]) => [l, t[key]]);
     const right = [];
-    if (c.netWork !== null) right.push(['Netto werktijd', L.fmtDur(c.netWork) + ' u']);
+    if (c.netWork !== null) right.push(['Werkuren', L.fmtDur(c.netWork) + ' u']);
     if (c.pausesRegistered) right.push(['Pauze', L.fmtDur(c.pauses) + ' u']);
     if (c.travelTotal !== null && !c.travelPartial) right.push(['Reistijd', L.fmtDur(c.travelTotal) + ' u']);
     if (c.presence !== null) right.push(['Totaal incl. reizen', L.fmtDur(c.presence) + ' u']);
@@ -133,7 +134,7 @@
       const n = Math.max(left.length, right.length), body = [];
       for (let i = 0; i < n; i++) body.push([...(left[i] || ['', '']), ...(right[i] || ['', ''])]);
       table(ctx, { theme: 'grid', styles: { fontSize: 10, cellPadding: 2.2 }, alternateRowStyles: {}, columnStyles: { 0: { textColor: GREY, cellWidth: 48 }, 1: { fontStyle: 'bold', halign: 'right', cellWidth: 33 }, 2: { textColor: GREY, cellWidth: 52 }, 3: { fontStyle: 'bold', halign: 'right' } }, body,
-        didParseCell: (d) => { if (d.column.index >= 2 && /^Netto/.test(String(d.row.raw[2]))) d.cell.styles.fillColor = [227, 243, 249]; } });
+        didParseCell: (d) => { if (d.column.index >= 2 && /^Werkuren/.test(String(d.row.raw[2]))) d.cell.styles.fillColor = [227, 243, 249]; } });
     }
 
     // DP's per project
@@ -213,10 +214,13 @@
     // Partijen
     const sub = [s.company, s.employee && s.employee !== s.company ? s.employee : '', s.address, s.kvk ? 'KvK ' + s.kvk : '', s.vatNo ? 'Btw ' + s.vatNo : ''].filter(Boolean).join('\n') || 'niet ingevuld (Instellingen)';
     const projs = pr ? [pr] : [...new Map(days.map((d) => [d.projectId || opt.projectName(d), d])).values()].map((d) => opt.projectName(d)).filter(Boolean);
-    const client = (pr && pr.client) || s.client || 'niet ingevuld';
-    const projTxt = pr ? [pr.name, pr.workorder ? 'Werkorder ' + pr.workorder : '', pr.village, pr.prefixes ? 'DP-voorvoegsel ' + pr.prefixes : ''].filter(Boolean).join('\n') : (projs.length ? projs.join(', ') : '-');
+    const clientList = [...new Set([...(pr && pr.client ? [pr.client.trim()] : []), ...(pr || !opt.clientsOf ? [] : days.flatMap((d) => opt.clientsOf(d)))])].filter(Boolean);
+    if (!clientList.length && s.client) clientList.push(s.client);
+    const client = clientList.join('\n') || 'niet ingevuld';
+    const nProj = pr ? 1 : projs.length;
+    const projTxt = pr ? [pr.name, pr.workorder ? 'Werkorder ' + pr.workorder : '', pr.village, pr.prefixes ? 'DP-voorvoegsel ' + pr.prefixes : ''].filter(Boolean).join('\n') : (projs.length ? projs.join('\n') : '-');
     table(ctx, {
-      head: [['Onderaannemer (inmeter)', 'Aannemer / opdrachtgever', 'Project', 'Periode']],
+      head: [['Inmeters', clientList.length > 1 ? 'Aannemers / opdrachtgevers' : 'Aannemer / opdrachtgever', nProj > 1 ? 'Projecten' : 'Project', 'Periode']],
       styles: { fontSize: 8.4, cellPadding: 1.8, valign: 'top' }, headStyles: { fillColor: [227, 233, 241], textColor: NAVY, fontStyle: 'bold', fontSize: 8 }, alternateRowStyles: {},
       body: [[sub, client, projTxt, `${opt.subtitle || ''}\n${L.pl(days.length, 'werkdag', 'werkdagen')}`]],
     });
@@ -233,14 +237,14 @@
     const nDp = [...per.values()].reduce((a, m) => a + m.size, 0), nUp = [...per.values()].reduce((a, m) => a + [...m.values()].filter((e) => e.status === 'geupload').length, 0);
     tiles(ctx, [
       ['Werkdagen', String(agg.days)],
-      ['Netto uren', L.fmtDur(agg.net) + ' u'],
+      ['Werkuren', L.fmtDur(agg.net) + ' u'],
       ['Reistijd', L.fmtDur(agg.travel) + ' u'],
       ['Kilometers', km(agg.km) + ' km'],
       ["DP's ingemeten", String(nDp)],
       ['Geüpload', String(nUp)],
     ]);
 
-    heading(ctx, opt.kind === 'week' ? 'Urenstaat per dag' : 'Urenstaat per werkdag');
+    heading(ctx, 'Werkuren per dag');
     const T = (d, k) => (d.times && d.times[k]) || '-';
     const hasP = days.some((d) => L.computeDay(d).pausesRegistered);
     const multiName = !!opt.nameOf && new Set(days.map((d) => opt.nameOf(d)).filter(Boolean)).size > 1;
@@ -263,7 +267,7 @@
     } else days.forEach((d) => body.push(rowFor(d)));
     const R = { halign: 'right' };
     table(ctx, {
-      head: [['Datum', multiName ? 'Project / inmeter' : 'Project', "DP's", 'Vertrek', 'Aankomst', 'Einde', 'Thuis', ...(hasP ? ['Pauze'] : []), 'Netto', 'Dec.', 'Reistijd', 'Km']],
+      head: [['Datum', (nProj > 1 ? 'Projecten' : 'Project') + (multiName ? ' / inmeter' : ''), "DP's", 'Vertrek', 'Aankomst', 'Einde', 'Thuis', ...(hasP ? ['Pauze'] : []), 'Werkuren', 'Dec.', 'Reistijd', 'Km']],
       styles: { fontSize: 8, cellPadding: 1.6 },
       columnStyles: Object.assign({ 0: { cellWidth: 19 }, 1: { cellWidth: 34 }, 2: { cellWidth: hasP ? 78 : 90, fontSize: 7.4 }, 3: R, 4: R, 5: R, 6: R, 7: R, 8: R, 9: R, 10: R, 11: R }, { [hasP ? 8 : 7]: { halign: 'right', fontStyle: 'bold' } }),
       body,
@@ -274,7 +278,7 @@
       for (const d of days) { const k = L.isoWeek(d.date); const key = k.weekYear + '-' + String(k.week).padStart(2, '0'); if (!weeks.has(key)) weeks.set(key, { k, days: [] }); weeks.get(key).days.push(d); }
       heading(ctx, 'Subtotalen per week');
       table(ctx, {
-        head: [['Week', 'Werkdagen', 'Netto', 'Decimaal', 'Reistijd', 'Km', "DP's"]],
+        head: [['Week', 'Werkdagen', 'Werkuren', 'Decimaal', 'Reistijd', 'Km', "DP's"]],
         columnStyles: { 1: R, 2: R, 3: R, 4: R, 5: R, 6: R },
         body: [...weeks.values()].map(({ k, days: ds }) => { const a = L.aggregate(ds); return [`Week ${k.week} (${k.weekYear})`, String(a.days), L.fmtDur(a.net), L.fmtHoursDec(a.net), L.fmtDur(a.travel), km(a.km), String(a.uniqueCodes)]; }),
       });
@@ -306,7 +310,7 @@
         });
       }
     }
-    paragraph(ctx, 'Uren zijn berekend uit de exact ingevoerde tijden, zonder afronding. Netto = werktijd op locatie minus geregistreerde pauzes.', { size: 8, color: GREY });
+    paragraph(ctx, 'Uren zijn berekend uit de exact ingevoerde tijden, zonder afronding. Werkuren = tijd op locatie minus geregistreerde pauzes.', { size: 8, color: GREY });
     decorate(ctx);
     return ctx.doc;
   }
