@@ -80,6 +80,15 @@ const TOPICS = [
     <h4>Wat ziet wie?</h4>
     <ul><li>Projecten, DP's en hun status: het hele team.</li><li>Werkdagen met foto's, tijden en locaties: het hele team.</li><li>Je instellingen en tarieven: alleen jij.</li></ul>
     <p>Live delen zet je aan of uit bij Instellingen, Account.</p>`],
+  ['chat', 'Chat met je team', 'a', `
+    <p>Bericht sturen zonder WhatsApp. Alles blijft bij het werk en binnen je team.</p>
+    <ul><li>Open de chat met het <b>chat-icoon</b> rechtsboven (telefoon) of <b>Chat</b> in het menu (computer en tablet).</li>
+    <li><b>Teamchat</b>: iedereen in het actieve team leest mee. Tik op een naam voor een <b>privégesprek</b>; dat ziet alleen die persoon.</li>
+    <li>Tik op het <b>foto-icoon</b> om een foto mee te sturen. Tik op een foto om hem groot te zien.</li>
+    <li>Een eigen bericht intrekken: tik erop en kies <b>Intrekken</b>.</li>
+    <li>Zonder bereik blijft je bericht klaarstaan en gaat het vanzelf als er weer verbinding is. Lukt het niet, tik dan op het bericht om opnieuw te sturen.</li>
+    <li>Een rood bolletje toont ongelezen berichten.</li></ul>
+    <p class="tip">Inmeters en meekijkers kunnen elkaar allebei een bericht sturen.</p>`],
   ['kijk', 'Meekijken (aannemer)', 'k', `
     <ul><li><b>Overzicht</b>: bovenaan hoeveel inmeters nu op locatie zijn, het aantal werkdagen, DP's en foto's. Daaronder per inmeter de in- en uitchecktijd met plaats, en per project de voortgang, de DP's van vandaag en de foto's.</li>
     <li>Wissel tussen <b>Vandaag</b> en <b>7 dagen</b>.</li>

@@ -190,10 +190,38 @@ async function fileGeo(f) {
   if (!f || !/jpe?g$/i.test(f.type || '') && !/\.jpe?g$/i.test(f.name || '')) return null;
   try { const g = L.exifGps(await f.slice(0, 262144).arrayBuffer()); return g ? { ...g, src: 'foto', at: f.lastModified || Date.now() } : null; } catch (e) { return null; }
 }
+// Snelle GPS: laatste goede fix hergebruiken, snelle (grove) fix racen tegen nauwkeurige, en vooraf opwarmen.
+let lastFix = null, geoBusy = null;
+function fixOf(p) { const g = L.validGeo(p.coords.latitude, p.coords.longitude); return g ? { ...g, src: 'gps', acc: Math.round(p.coords.accuracy || 0), at: Date.now() } : null; }
+function freshFix(maxAge, maxAcc) { return lastFix && Date.now() - lastFix.at < maxAge && (!lastFix.acc || lastFix.acc <= maxAcc) ? { ...lastFix } : null; }
+function keepFix(g) { if (g && (!lastFix || !g.acc || !lastFix.acc || g.acc <= lastFix.acc * 1.5 || Date.now() - lastFix.at > 30000)) lastFix = g; return g; }
 function deviceGeo() {
   if (!STANDALONE || !navigator.geolocation) return Promise.resolve(null);
-  return new Promise((res) => navigator.geolocation.getCurrentPosition((p) => { const g = L.validGeo(p.coords.latitude, p.coords.longitude); res(g ? { ...g, src: 'gps', acc: Math.round(p.coords.accuracy || 0), at: Date.now() } : null); }, () => res(null), { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 }));
+  const quick = freshFix(120000, 100); if (quick) return Promise.resolve(quick);
+  if (geoBusy) return geoBusy;
+  geoBusy = new Promise((res) => {
+    let done = false, rough = null;
+    const finish = (g) => { if (done) return; done = true; res(g ? keepFix(g) : (lastFix ? { ...lastFix } : null)); };
+    // Nauwkeurig: wint altijd als hij er is.
+    navigator.geolocation.getCurrentPosition((p) => finish(fixOf(p)), () => { if (rough) finish(rough); }, { enableHighAccuracy: true, timeout: 9000, maximumAge: 30000 });
+    // Grof/gecachet: snel antwoord als nauwkeurig lang duurt.
+    navigator.geolocation.getCurrentPosition((p) => { rough = fixOf(p); if (rough && rough.acc && rough.acc <= 60) setTimeout(() => finish(rough), 1200); }, () => {}, { enableHighAccuracy: false, timeout: 3000, maximumAge: 300000 });
+    setTimeout(() => { if (rough && (!rough.acc || rough.acc <= 150)) finish(rough); }, 4000);
+    setTimeout(() => finish(rough), 9500);
+  }).finally(() => { geoBusy = null; });
+  return geoBusy;
 }
+// Opwarmen zodra de app opent of terugkomt, alleen als locatie al is toegestaan (geen vraag aan de gebruiker).
+async function geoWarm() {
+  try {
+    if (!STANDALONE || !navigator.geolocation || !navigator.permissions) return;
+    const st = await navigator.permissions.query({ name: 'geolocation' });
+    if (st.state !== 'granted') return;
+    const g = await deviceGeo(); if (g && window.GPSCAM && window.GPSCAM.prep) window.GPSCAM.prep(g);
+  } catch (e) { /* niet ondersteund */ }
+}
+setTimeout(geoWarm, 1500);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(geoWarm, 400); });
 // Locatie voor een set foto's: eerst uit de foto zelf, anders (alleen in de app) de GPS van het toestel.
 async function photosGeo(files) { for (const f of files) { const g = await fileGeo(f); if (g) return g; } return deviceGeo(); }
 const GEO_SRC = { foto: 'uit foto', gps: 'GPS toestel', hand: 'handmatig' };
@@ -234,13 +262,15 @@ function route() {
   const h = (location.hash || '').replace(/^#/, '');
   const viewer = !!(window.CLOUD && window.CLOUD.viewer);
   let name = viewer ? 'team' : 'dashboard', arg = null;
-  if (h.startsWith('dag-')) { name = 'dag'; arg = h.slice(4); } else if (h.startsWith('tp-')) { name = 'tproj'; arg = h.slice(3); } else if (VIEWS[h]) name = h;
-  if (viewer && !['team', 'tprojs', 'tproj', 'tfotos', 'account', 'hulp', 'privacy'].includes(name)) name = 'team';
+  if (h.startsWith('dag-')) { name = 'dag'; arg = h.slice(4); } else if (h.startsWith('tp-')) { name = 'tproj'; arg = h.slice(3); } else if (h.startsWith('chat-') && VIEWS.chat) { name = 'chat'; arg = h.slice(5); } else if (VIEWS[h]) name = h;
+  if (viewer && !['team', 'tprojs', 'tproj', 'tfotos', 'account', 'hulp', 'privacy', 'chat'].includes(name)) name = 'team';
+  const prevV = current && VIEWS[current.name]; if (prevV && prevV.unmount) { try { prevV.unmount(); } catch (e) { /* */ } }
   if (modalClose) closeModal(null);
   current = { name, arg };
   $$('#side a[data-v], #tabbar a[data-v]').forEach((a) => a.classList.toggle('on', a.dataset.v === name || (name === 'maand' && a.dataset.v === 'week') || (name === 'projecten' && a.dataset.v === 'kaart' && a.parentElement.id === 'tabbar') || (name === 'tproj' && a.dataset.v === 'tprojs')));
   const v = $('#view'); v.innerHTML = '';
   VIEWS[name].mount(v, arg);
+  if (window.CHAT) window.CHAT.badges && window.CHAT.badges();
   window.scrollTo(0, 0);
 }
 function A_kaartPid(id) { if (VIEWS.kaart) VIEWS.kaart.pid = id; }
@@ -258,8 +288,9 @@ function renderSync() {
   el.innerHTML = `<i></i>${esc(S.statusText)}`;
   el.title = S.error ? 'Laatste fout: ' + S.error : (S.lastSync ? 'Laatst gesynchroniseerd ' + L.fmtTimestamp(S.lastSync) : '');
 }
+const chatBtn = () => (window.CHAT && window.CHAT.ok ? `<a class="btn sm ic chat-hd mob" href="#chat" aria-label="Chat">${window.CHAT.icon}<i class="chat-badge" hidden></i></a>` : '');
 function pagehead(title, sub, actions) {
-  return `<div class="pagehead"><div class="t"><h1>${title}</h1>${sub ? `<div class="mut">${sub}</div>` : ''}</div><div class="row">${actions || ''}<span id="sync"></span><a class="btn sm ic mob" href="#instellingen" aria-label="Instellingen">${ic('gear')}</a></div></div>`;
+  return `<div class="pagehead"><div class="t"><h1>${title}</h1>${sub ? `<div class="mut">${sub}</div>` : ''}</div><div class="row">${actions || ''}<span id="sync"></span>${chatBtn()}<a class="btn sm ic mob" href="#instellingen" aria-label="Instellingen">${ic('gear')}</a></div></div>`;
 }
 const kpi = (l, v, unit, s, hl) => `<div class="kpi${hl ? ' hl' : ''}"><div class="l">${esc(l)}</div><div class="v">${v}${unit ? `<small>${esc(unit)}</small>` : ''}</div><div class="s">${s || '&nbsp;'}</div></div>`;
 const statusBadge = (w) => (w.status === 'afgerond' ? '<span class="badge ok">afgerond</span>' : '<span class="badge warn">open</span>');
@@ -396,7 +427,7 @@ VIEWS.dashboard = {
     el.innerHTML = `<div class="dash">
       <header class="dh"><div class="grow"><h1>${esc(L.fmtDateLong(today).replace(/ \d{4}$/, '').replace(/^./, (c) => c.toUpperCase()))}</h1>
         <div class="dh-sub">Week ${k.week} · <button class="namebtn" data-name>${ic('user')} ${esc(st.employee || 'Kies naam')}</button>${live ? ' · <a class="livebtn" href="#live"><i></i>Live</a>' : ''}</div></div>
-        <span id="sync"></span><a class="btn sm ic mob" href="#instellingen" aria-label="Instellingen">${ic('gear')}</a></header>
+        <span id="sync"></span>${chatBtn()}<a class="btn sm ic mob" href="#instellingen" aria-label="Instellingen">${ic('gear')}</a></header>
       <div class="dgrid${side ? '' : ' one'}"><div>
         <section class="today">${todayHtml}</section>
         <nav class="minor"><button data-qdp>${ic('plus')} DP's</button><button data-qproj>${ic('plus')} Project</button><a href="#archief">${ic('archive')} Archief</a></nav>
@@ -440,5 +471,5 @@ function showHelp() {
     <p class="tiny mut">Zonder internet gaat alles gewoon door; de app stuurt het later.</p>
     <div class="acts"><a class="btn" href="#hulp" data-close>Volledige uitleg</a><button class="btn pri" data-close>Begrepen</button></div>`);
 }
-window.APP = { setTheme, setBig, showHelp, nWord, todayStatus, STANDALONE, names, activeName, nameOf, setNames, pickName, nameOpts, askNewName, fileGeo, deviceGeo, photosGeo, setDpGeo, GEO_SRC, geoLink, addDps, rowProject, rowProjName, dayProjects, markDp, $, $$, esc, ic, MISS, dur, kmS, kmTxt, toast, modal, closeModal, confirmBox, saveFile, workdays, projects, projOf, projName, lastVersion, ensureTpCode, projectForCode, VIEWS, pagehead, topbar: pagehead, renderSync, newWorkday, duplicateWorkday, loadScript, pdfLibs, CAP, route, rerender, kpi, statusBadge, dpBadge, codesHtml, dpStatus };
+window.APP = { current: () => current && current.name, setTheme, setBig, showHelp, nWord, todayStatus, STANDALONE, names, activeName, nameOf, setNames, pickName, nameOpts, askNewName, fileGeo, deviceGeo, photosGeo, setDpGeo, GEO_SRC, geoLink, addDps, rowProject, rowProjName, dayProjects, markDp, $, $$, esc, ic, MISS, dur, kmS, kmTxt, toast, modal, closeModal, confirmBox, saveFile, workdays, projects, projOf, projName, lastVersion, ensureTpCode, projectForCode, VIEWS, pagehead, topbar: pagehead, renderSync, newWorkday, duplicateWorkday, loadScript, pdfLibs, CAP, route, rerender, kpi, statusBadge, dpBadge, codesHtml, dpStatus };
 }

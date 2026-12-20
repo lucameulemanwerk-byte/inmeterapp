@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="style.css">
 <script>try{var t=localStorage.getItem('gw-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;if(localStorage.getItem('gw-big'))document.documentElement.classList.add('big');}catch(e){}</script>
 </head>
@@ -29,6 +29,7 @@
     <a href="#week" data-v="week"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 5h16v15H4zM4 9h16M9 3v4M15 3v4"/></svg>Weekstaat &amp; maand</a>
     <a href="#kaart" data-v="kaart"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>DP-kaart</a>
     <a href="#live" data-v="live"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="2.5"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14"/></svg>Live</a>
+    <a href="#chat" data-v="chat" class="chat-link" hidden><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>Chat<i class="chat-badge" hidden></i></a>
     <a href="#projecten" data-v="projecten"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14"/></svg>Projecten &amp; DP's</a>
     <a href="#instellingen" data-v="instellingen"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>Instellingen</a>
     <div class="foot">Tijdzone Europe/Amsterdam · ISO-weeknummers</div>
@@ -44,7 +45,7 @@
 </nav>
 <div id="modal"></div>
 <div id="toast" role="status" aria-live="polite"></div>
-<script>window.APP_VERSION = '1.1.0';</script>
+<script>window.APP_VERSION = '1.2.0';</script>
 <script src="privacy.js"></script>
 <script src="native.js"></script>
 <script src="cloud.js"></script>
@@ -60,6 +61,7 @@
 <script src="live.js"></script>
 <script src="team.js"></script>
 <script src="help.js"></script>
+<script src="chat.js"></script>
 <script src="tour.js"></script>
 <script>
 {
@@ -70,7 +72,7 @@
   // instellingen-link in topbar op telefoon
   // offline-versie voor de losse webapp (niet in claude.ai en niet in de Android-app)
   if ('serviceWorker' in navigator && window.claude && window.claude.standalone && (location.protocol === 'https:' || location.hostname === 'localhost') && !(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform())) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
-  Promise.resolve(window.CLOUD && window.CLOUD.ready).then(() => { if (window.TEAM) window.TEAM.applyRole(); return window.Store.init(); }).then(() => window.APP.route());
+  Promise.resolve(window.CLOUD && window.CLOUD.ready).then(() => { if (window.TEAM) window.TEAM.applyRole(); return window.Store.init(); }).then(() => { window.APP.route(); if (window.CHAT) window.CHAT.start(); });
 }
 </script>
 </body>

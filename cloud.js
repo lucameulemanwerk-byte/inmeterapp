@@ -281,7 +281,13 @@ window.CLOUD_CONFIG = window.CLOUD_CONFIG || { url: 'https://ddwvbmpcaofxqtnxyzf
         if (!session) return null;
       }
       let me;
-      try { me = await membership(sb, session); }
+      // Snel opstarten: met een bekend, goedgekeurd lidmaatschap meteen door; de controle loopt op de achtergrond.
+      const known = (() => { try { return JSON.parse(localStorage.getItem(ME_KEY) || 'null'); } catch (e) { return null; } })();
+      if (known && known.user_id === session.user.id && known.approved && (!Object.prototype.hasOwnProperty.call(known, 'team_id') || known.team_id)) {
+        me = known;
+        const sig = (m) => m ? [m.approved, m.role, m.team_id, m.admin, m.is_admin].join('|') : '';
+        membership(sb, session).then((fresh) => { if (sig(fresh) !== sig(known)) location.reload(); }).catch(() => {});
+      } else try { me = await membership(sb, session); }
       catch (e) {
         // Offline: werk verder met de laatst bekende gegevens; synchroniseren gebeurt zodra er verbinding is.
         const cached = JSON.parse(localStorage.getItem(ME_KEY) || 'null');

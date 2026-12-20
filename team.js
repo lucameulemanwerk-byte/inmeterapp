@@ -223,10 +223,10 @@ function applyRole() {
   const live = $$('a[data-v="live"], a[href="#archief"][data-v="archief"]').filter((a) => a.closest('#tabbar'));
   if (C.viewer) {
     document.body.classList.add('viewer');
-    $('#tabbar').innerHTML = `<a href="#team" data-v="team">${I.team}Overzicht</a><a href="#tprojs" data-v="tprojs">${I.proj}Projecten</a><a href="#tfotos" data-v="tfotos">${I.foto}Foto's</a><a href="#account" data-v="account">${I.user}Account</a>`;
+    $('#tabbar').innerHTML = `<a href="#team" data-v="team">${I.team}Overzicht</a><a href="#tprojs" data-v="tprojs">${I.proj}Projecten</a><a href="#tfotos" data-v="tfotos">${I.foto}Foto's</a><a href="#chat" data-v="chat" class="chat-link" hidden>${window.CHAT ? window.CHAT.icon : ''}Chat<i class="chat-badge" hidden></i></a><a href="#account" data-v="account">${I.user}Account</a>`;
     $('#tabbar').style.gridTemplateColumns = 'repeat(4,1fr)';
     $$('#side > a').forEach((a) => a.remove());
-    $('#side .brand').insertAdjacentHTML('afterend', `<a href="#team" data-v="team">${I.team}Overzicht</a><a href="#tprojs" data-v="tprojs">${I.proj}Projecten</a><a href="#tfotos" data-v="tfotos">${I.foto}Foto's</a><a href="#account" data-v="account">${I.user}Account</a>`);
+    $('#side .brand').insertAdjacentHTML('afterend', `<a href="#team" data-v="team">${I.team}Overzicht</a><a href="#tprojs" data-v="tprojs">${I.proj}Projecten</a><a href="#tfotos" data-v="tfotos">${I.foto}Foto's</a><a href="#chat" data-v="chat" class="chat-link" hidden>${window.CHAT ? window.CHAT.icon : ''}Chat<i class="chat-badge" hidden></i></a><a href="#account" data-v="account">${I.user}Account</a>`);
   } else {
     for (const a of live) { a.href = '#team'; a.dataset.v = 'team'; a.innerHTML = I.team + 'Team'; }
     const sl = $('#side a[data-v="live"]'); if (sl) { sl.href = '#team'; sl.dataset.v = 'team'; sl.style.display = ''; sl.innerHTML = I.team + 'Team-overzicht'; }
