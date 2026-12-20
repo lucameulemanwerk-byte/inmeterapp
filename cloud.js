@@ -1,0 +1,375 @@
+/* Team-cloud voor de losse app (APK): Supabase als gedeelde opslag.
+   - Inloggen per persoon; de beheerder keurt nieuwe teamleden goed.
+   - Projecten en DP's zijn gedeeld met het hele team; werkdagen zijn per persoon.
+   - Live-overzicht (incheck, uitcheck, foto's, locatie) is voor het hele team zichtbaar.
+   Levert dezelfde diensten als claude.ai (db, user, assets), zodat de rest van de app niet verandert. */
+// Vul hier de gegevens van het Supabase-project in (Project Settings → API).
+// De 'publishable/anon key' is bedoeld om in een app te staan; de toegang wordt in de database afgeschermd.
+window.CLOUD_CONFIG = window.CLOUD_CONFIG || { url: 'https://ddwvbmpcaofxqtnxyzfp.supabase.co', key: 'sb_publishable_4PWDzH2rX65I1ztqdI2YGQ_ZGxfwTjX' };
+(function () {
+  'use strict';
+  const C = window.claude;
+  const CFG = window.CLOUD_CONFIG || {};
+  if (!C || !C.standalone || !CFG.url || !CFG.key) return;
+  const SHARED = /^data\/users\/[^/]+\/app\/(projects|tpcodes)$/;
+  const SKIP = 'gw-cloud-skip';
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  const CLOUD = window.CLOUD = { on: true, sb: null, uid: null, me: null, ready: null, assetUrl: (id) => `${CFG.url}/storage/v1/object/public/files/${encodeURIComponent(id)}` };
+
+  function loadLib() {
+    if (window.supabase) return Promise.resolve();
+    return new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'lib/supabase.js'; s.onload = res; s.onerror = () => rej(new Error('Supabase-bibliotheek niet gevonden')); document.head.appendChild(s); });
+  }
+
+  /* ---------- Database-adapter (Firestore-achtige vorm die store.js en live.js gebruiken) ---------- */
+  function makeDb(sb, uid) {
+    const scopeOf = (collPath) => { const m = collPath.match(SHARED); if (m) return CLOUD.team ? 't/' + CLOUD.team + '/' + m[1] : 't/' + m[1]; if (collPath === 'live' && CLOUD.team) return 'live/' + CLOUD.team; return collPath; };
+    const listeners = new Map(); // scope -> Set(fn)
+    let channel = null;
+    function ensureChannel() {
+      if (channel) return;
+      channel = sb.channel('docs-' + uid)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'docs' }, (p) => {
+          const sc = (p.new && p.new.scope) || (p.old && p.old.scope); const set = sc && listeners.get(sc);
+          if (set) for (const fn of set) fn();
+        })
+        .subscribe((st) => { if (st === 'SUBSCRIBED') for (const set of listeners.values()) for (const fn of set) fn(); });
+    }
+    async function fetchScope(scope) {
+      const out = []; let from = 0;
+      for (;;) {
+        const { data, error } = await sb.from('docs').select('id,data').eq('scope', scope).range(from, from + 999);
+        if (error) throw error;
+        out.push(...data); if (data.length < 1000) break; from += 1000;
+      }
+      return out;
+    }
+    function coll(collPath) {
+      const scope = scopeOf(collPath);
+      return {
+        doc: (id) => docRef(collPath, scope, String(id)),
+        onSnapshot(cb, onErr) {
+          let alive = true, t = null, busy = false, again = false;
+          const run = async () => {
+            if (!alive) return; if (busy) { again = true; return; } busy = true;
+            try { const rows = await fetchScope(scope); if (alive) cb({ docs: rows.map((r) => ({ id: r.id, data: () => r.data })), metadata: { fromCache: false } }); }
+            catch (e) { if (onErr) onErr(e); }
+            finally { busy = false; if (again) { again = false; run(); } }
+          };
+          const kick = () => { clearTimeout(t); t = setTimeout(run, 250); };
+          if (!listeners.has(scope)) listeners.set(scope, new Set());
+          listeners.get(scope).add(kick); ensureChannel(); run();
+          const onVis = () => { if (!document.hidden) kick(); };
+          document.addEventListener('visibilitychange', onVis); window.addEventListener('online', kick);
+          const iv = setInterval(kick, 60000); // vangnet als realtime even wegvalt
+          return () => { alive = false; clearInterval(iv); listeners.get(scope).delete(kick); document.removeEventListener('visibilitychange', onVis); window.removeEventListener('online', kick); };
+        },
+      };
+    }
+    function docRef(collPath, scope, id) {
+      const path = scope + '/' + id;
+      return {
+        collection: (name) => coll(collPath + '/' + id + '/' + name),
+        async get() { const { data, error } = await sb.from('docs').select('data').eq('path', path).maybeSingle(); if (error) throw error; return { exists: !!data, data: () => (data ? data.data : undefined) }; },
+        async set(d) { const { error } = await sb.from('docs').upsert({ path, scope, id, data: d, updated_by: uid, updated_at: new Date().toISOString() }); if (error) throw error; },
+        async delete() { const { error } = await sb.from('docs').delete().eq('path', path); if (error) throw error; },
+      };
+    }
+    function anyPath(path) {
+      const parts = path.split('/').filter(Boolean);
+      if (parts.length % 2 === 1) return coll(parts.join('/'));
+      const id = parts.pop(); const cp = parts.join('/'); return docRef(cp, scopeOf(cp), id);
+    }
+    return { doc: (p) => anyPath(p), collection: (p) => anyPath(p) };
+  }
+
+  function makeAssets(sb) {
+    return {
+      async upload(blob) {
+        const ext = ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'application/pdf': 'pdf' })[blob.type] || 'bin';
+        const id = (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2)) + '.' + ext;
+        const { error } = await sb.storage.from('files').upload(id, blob, { contentType: blob.type || 'application/octet-stream', upsert: false });
+        if (error) throw error;
+        return { id, sizeBytes: blob.size };
+      },
+      async delete(id) { await sb.storage.from('files').remove([id]); },
+      async list() { return { usage: null }; },
+    };
+  }
+
+  /* ---------- Inlogscherm ---------- */
+  function screen(html) {
+    let el = document.getElementById('auth');
+    if (!el) { el = document.createElement('div'); el.id = 'auth'; document.body.appendChild(el); }
+    el.innerHTML = `<div class="auth-card"><div class="auth-logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></div><h1>InmeterApp</h1>${html}</div>`;
+    return el;
+  }
+  function privacyOverlay() {
+    const o = document.createElement('div'); o.className = 'priv-ov';
+    o.innerHTML = `<div class="priv-box"><h2>Privacyverklaring</h2>${window.PRIVACY_HTML || ''}<button class="btn pri big" data-x>Sluiten</button></div>`;
+    o.addEventListener('click', (e) => { if (e.target === o || e.target.closest('[data-x]')) o.remove(); }); document.body.appendChild(o);
+  }
+  CLOUD.showPrivacy = privacyOverlay;
+  const webUrl = () => (location.protocol === 'https:' && location.hostname !== 'localhost' ? location.origin + location.pathname : undefined);
+  const closeScreen = () => { const el = document.getElementById('auth'); if (el) el.remove(); };
+
+  function loginForm(sb, msg) {
+    return new Promise((resolve) => {
+      let mode = 'welkom', role = 'inmeter';
+      const ROLE = {
+        inmeter: { t: 'Ik ben inmeter', s: "Ik meet in, maak foto's en scan DP's", ic: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>' },
+        kijker: { t: 'Ik kijk mee', s: "Aannemer of planner: live alle projecten, DP's en foto's", ic: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>' },
+      };
+      const draw = (note, err) => {
+        let el;
+        if (mode === 'welkom') {
+          el = screen(`<p class="auth-sub">Werk registreren en live meekijken met het hele team.</p>
+            <div class="role-pick">${Object.entries(ROLE).map(([k, r]) => `<button class="role" data-role="${k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">${r.ic}</svg><span><b>${r.t}</b><small>${esc(r.s)}</small></span></button>`).join('')}</div>
+            <ol class="how"><li><b>Account maken</b> met je naam en e-mail.</li><li><b>Goedkeuring</b>: de beheerder laat je toe tot het team.</li><li><b>Klaar</b>: inmeters tikken op de camera, meekijkers zien alles live.</li></ol>
+            ${note ? `<div class="auth-note">${esc(note)}</div>` : ''}
+            <button class="auth-link" id="au-in">Ik heb al een account: inloggen</button>
+            <button class="auth-link mut" id="au-skip">Zonder account verder (alleen op dit toestel)</button>`);
+          el.querySelectorAll('[data-role]').forEach((b) => { b.onclick = () => { role = b.dataset.role; mode = 'up'; draw(); }; });
+          el.querySelector('#au-in').onclick = () => { mode = 'in'; draw(); };
+        } else {
+          if (mode === 'forgot') {
+            el = screen(`<p class="auth-sub">Vul je e-mailadres in. Je krijgt een mail met een link om een nieuw wachtwoord te kiezen.</p>
+              <form id="au-ff"><label>E-mail<input id="au-mail" type="email" autocomplete="email" required inputmode="email"></label>
+              ${err ? `<div class="auth-err">${esc(err)}</div>` : ''}${note ? `<div class="auth-note">${esc(note)}</div>` : ''}
+              <button class="btn pri big" type="submit">Herstelmail sturen</button></form>
+              <p class="tiny mut" style="margin-top:10px">Geen mail ontvangen? Kijk in je spam, of vraag de beheerder van je team om een tijdelijk wachtwoord (Instellingen → Team).</p>
+              <button class="auth-link" id="au-back">Terug naar inloggen</button>`);
+            el.querySelector('#au-back').onclick = () => { mode = 'in'; draw(); };
+            el.querySelector('#au-ff').onsubmit = async (e) => {
+              e.preventDefault(); const email = el.querySelector('#au-mail').value.trim(); const b = el.querySelector('button[type=submit]'); b.disabled = true; b.textContent = 'Bezig…';
+              const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: webUrl() });
+              if (error && /rate|limit/i.test(error.message || '')) { draw('', 'Er zijn net te veel mails verstuurd. Probeer het over een uur opnieuw, of vraag de beheerder om een tijdelijk wachtwoord.'); return; }
+              if (error && /network|fetch/i.test(error.message || '')) { draw('', 'Geen verbinding. Probeer het opnieuw.'); return; }
+              mode = 'in'; draw('Als dit e-mailadres een account heeft, is er een herstelmail verstuurd. Open de link in de mail.');
+            };
+            return;
+          }
+          el = screen(`<p class="auth-sub">${mode === 'in' ? 'Log in met je e-mail en wachtwoord.' : `Account maken als <b>${role === 'kijker' ? 'meekijker' : 'inmeter'}</b>.`}</p>
+          <form id="au-f" autocomplete="on">
+            ${mode === 'up' ? '<label>Naam<input id="au-name" autocomplete="name" required placeholder="Voor- en achternaam"></label>' : ''}
+            ${mode === 'up' && role === 'kijker' ? '<label>Bedrijf<input id="au-comp" autocomplete="organization" placeholder="bijv. aannemer of opdrachtgever"></label>' : ''}
+            <label>E-mail<input id="au-mail" type="email" autocomplete="email" required inputmode="email"></label>
+            <label>Wachtwoord<input id="au-pw" type="password" autocomplete="${mode === 'in' ? 'current-password' : 'new-password'}" required minlength="6" placeholder="minstens 6 tekens"></label>
+            ${mode === 'up' ? '<label class="chk au-ok"><input type="checkbox" id="au-ok" required> Ik ga akkoord met de <a href="#" id="au-priv">privacyverklaring</a></label>' : ''}
+            ${err ? `<div class="auth-err">${esc(err)}</div>` : ''}${note ? `<div class="auth-note">${esc(note)}</div>` : ''}
+            <button class="btn pri big" type="submit">${mode === 'in' ? 'Inloggen' : 'Account maken'}</button>
+          </form>
+          ${mode === 'in' ? '<button class="auth-link" id="au-forgot">Wachtwoord vergeten?</button>' : ''}
+          <button class="auth-link" id="au-back">Terug</button>`);
+          const fg = el.querySelector('#au-forgot'); if (fg) fg.onclick = () => { mode = 'forgot'; draw(); };
+          const pv = el.querySelector('#au-priv'); if (pv) pv.onclick = (e) => { e.preventDefault(); privacyOverlay(); };
+          el.querySelector('#au-back').onclick = () => { mode = 'welkom'; draw(); };
+          el.querySelector('#au-f').onsubmit = async (e) => {
+            e.preventDefault();
+            const email = el.querySelector('#au-mail').value.trim(), password = el.querySelector('#au-pw').value;
+            const name = mode === 'up' ? el.querySelector('#au-name').value.trim() : '';
+            const company = el.querySelector('#au-comp') ? el.querySelector('#au-comp').value.trim() : '';
+            const b = el.querySelector('button[type=submit]'); b.disabled = true; b.textContent = 'Bezig…';
+            try {
+              if (mode === 'up') {
+                const { data, error } = await sb.auth.signUp({ email, password, options: { data: { name, role, company, consent: new Date().toISOString() } } });
+                if (error) throw error;
+                if (data.session) { resolve(data.session); return; }
+                const r = await sb.auth.signInWithPassword({ email, password });
+                if (r.error) { mode = 'in'; draw('Account gemaakt. Bevestig eerst je e-mail via de link in je mailbox en log daarna in.'); return; }
+                resolve(r.data.session);
+              } else {
+                const { data, error } = await sb.auth.signInWithPassword({ email, password });
+                if (error) throw error; resolve(data.session);
+              }
+            } catch (er) {
+              const m = String(er && er.message || er);
+              draw('', /invalid login/i.test(m) ? 'E-mail of wachtwoord klopt niet.' : /not confirmed/i.test(m) ? 'Je e-mail is nog niet bevestigd. Kijk in je mailbox.' : /already registered/i.test(m) ? 'Dit e-mailadres heeft al een account. Log in.' : /network|fetch/i.test(m) ? 'Geen verbinding. Probeer het opnieuw.' : m);
+            }
+          };
+        }
+        const sk = el.querySelector('#au-skip'); if (sk) sk.onclick = () => { try { localStorage.setItem(SKIP, '1'); } catch (e) { /* */ } closeScreen(); resolve(null); };
+      };
+      draw(msg);
+    });
+  }
+
+  const ME_KEY = 'gw-cloud-me';
+  async function membership(sb, session) {
+    const uid = session.user.id;
+    let { data: me, error } = await sb.from('members').select('*').eq('user_id', uid).maybeSingle();
+    if (error) throw error;
+    if (!me) {
+      const md = session.user.user_metadata || {};
+      const row = { user_id: uid, name: md.name || (session.user.email || '').split('@')[0], email: session.user.email || '', role: md.role === 'kijker' ? 'kijker' : 'inmeter' };
+      let r = await sb.from('members').insert(row).select('*').single();
+      if (r.error && /role/.test(r.error.message || '')) { delete row.role; r = await sb.from('members').insert(row).select('*').single(); }
+      if (r.error) throw r.error; me = r.data;
+    }
+    try { localStorage.setItem(ME_KEY, JSON.stringify(me)); } catch (e) { /* */ }
+    return me;
+  }
+  function teamScreen(sb, session, me) {
+    return new Promise((resolve) => {
+      const draw = (err) => {
+        const el = screen(`<p class="auth-sub">Hoi ${esc(me.name || '')}. Bij welk team hoor je?</p>
+          <div class="team-pick">
+            <form class="tp-opt" id="au-join"><b>Ik heb een teamcode</b><small>Gekregen van je werkgever of collega.</small><input id="au-code" required maxlength="6" autocapitalize="characters" autocomplete="off" placeholder="bijv. K7PX2M"><button class="btn pri" type="submit">Aanmelden bij team</button></form>
+            <form class="tp-opt" id="au-new"><b>Nieuw team starten</b><small>Voor je eigen bedrijf. Jij wordt beheerder en nodigt anderen uit met een code.</small><input id="au-tname" required placeholder="Bedrijfsnaam"><button class="btn" type="submit">Team starten</button></form>
+          </div>
+          ${err ? `<div class="auth-err">${esc(err)}</div>` : ''}
+          <button class="auth-link" id="au-out">Uitloggen</button>`);
+        el.querySelector('#au-out').onclick = async () => { await sb.auth.signOut(); location.reload(); };
+        const go = async (fn, args, b) => {
+          b.disabled = true; b.textContent = 'Bezig…';
+          const { error } = await sb.rpc(fn, args);
+          if (error) { draw(/Onbekende/i.test(error.message || '') ? 'Deze teamcode bestaat niet. Controleer de code.' : /network|fetch/i.test(error.message || '') ? 'Geen verbinding. Probeer het opnieuw.' : error.message); return; }
+          const { data } = await sb.from('members').select('*').eq('user_id', session.user.id).maybeSingle();
+          resolve(data || me);
+        };
+        el.querySelector('#au-join').onsubmit = (e) => { e.preventDefault(); go('join_team', { team_code: el.querySelector('#au-code').value.trim().toUpperCase() }, e.target.querySelector('button')); };
+        el.querySelector('#au-new').onsubmit = (e) => { e.preventDefault(); go('create_team', { team_name: el.querySelector('#au-tname').value.trim() }, e.target.querySelector('button')); };
+      };
+      draw();
+    });
+  }
+  function newPassword(sb) {
+    return new Promise((resolve) => {
+      const draw = (err) => {
+        const el = screen(`<p class="auth-sub">Kies een nieuw wachtwoord.</p><form id="au-np"><label>Nieuw wachtwoord<input id="au-pw" type="password" autocomplete="new-password" required minlength="6" placeholder="minstens 6 tekens"></label><label>Nog een keer<input id="au-pw2" type="password" autocomplete="new-password" required minlength="6"></label>${err ? `<div class="auth-err">${esc(err)}</div>` : ''}<button class="btn pri big" type="submit">Opslaan</button></form>`);
+        el.querySelector('#au-np').onsubmit = async (e) => {
+          e.preventDefault(); const a = el.querySelector('#au-pw').value, b2 = el.querySelector('#au-pw2').value;
+          if (a !== b2) { draw('De twee wachtwoorden zijn niet gelijk.'); return; }
+          const { error } = await sb.auth.updateUser({ password: a }); if (error) { draw(error.message); return; }
+          resolve(true);
+        };
+      };
+      draw();
+    });
+  }
+  function waitApproval(sb, session, me) {
+    return new Promise((resolve) => {
+      const el = screen(`<p class="auth-sub">Hoi ${esc(me.name || '')}, je aanvraag is verstuurd<span id="au-tn"></span>.</p><div class="auth-note">De beheerder moet je nog toelaten tot het team (in de app: <b>Instellingen → Team</b>). Zodra dat gebeurd is, ga je hier vanzelf verder.</div>
+        <button class="btn pri big" id="au-chk">Opnieuw controleren</button><button class="auth-link" id="au-out">Uitloggen</button>`);
+      if (me.team_id) sb.from('teams').select('name').eq('id', me.team_id).maybeSingle().then(({ data }) => { const s = el.querySelector('#au-tn'); if (s && data) s.textContent = ' naar ' + data.name; });
+      const check = async () => { const { data } = await sb.from('members').select('*').eq('user_id', session.user.id).maybeSingle(); if (!data) { clearInterval(iv); location.reload(); return; } if (data.approved) { clearInterval(iv); resolve(data); } };
+      const iv = setInterval(check, 10000);
+      el.querySelector('#au-chk').onclick = check;
+      el.querySelector('#au-out').onclick = async () => { clearInterval(iv); await sb.auth.signOut(); location.reload(); };
+    });
+  }
+
+  /* ---------- Opstart ---------- */
+  CLOUD.ready = (async () => {
+    try {
+      await loadLib();
+      const sb = CLOUD.sb = window.supabase.createClient(CFG.url, CFG.key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
+      const h = new URLSearchParams(location.hash.replace(/^#/, '')); let linkNote = '';
+      if (h.get('access_token') && h.get('type') === 'recovery') {
+        history.replaceState(null, '', location.pathname + location.search);
+        const r = await sb.auth.setSession({ access_token: h.get('access_token'), refresh_token: h.get('refresh_token') || '' });
+        if (!r.error) await newPassword(sb); else linkNote = 'De herstellink werkt niet meer. Vraag een nieuwe aan.';
+      } else if (h.get('error_code') || h.get('error_description')) {
+        history.replaceState(null, '', location.pathname + location.search);
+        linkNote = /expired/i.test(h.get('error_code') + h.get('error_description')) ? 'De herstellink is verlopen. Vraag een nieuwe aan via "Wachtwoord vergeten?".' : 'De link werkt niet. Probeer het opnieuw.';
+      }
+      let { data: { session } } = await sb.auth.getSession();
+      if (!session) {
+        if (localStorage.getItem(SKIP) && !linkNote) return null;
+        session = await loginForm(sb, linkNote);
+        if (!session) return null;
+      }
+      let me;
+      try { me = await membership(sb, session); }
+      catch (e) {
+        // Offline: werk verder met de laatst bekende gegevens; synchroniseren gebeurt zodra er verbinding is.
+        const cached = JSON.parse(localStorage.getItem(ME_KEY) || 'null');
+        if (cached && cached.user_id === session.user.id && cached.approved) me = cached; else throw e;
+      }
+      const teams = Object.prototype.hasOwnProperty.call(me, 'team_id');
+      if (teams && !me.team_id) me = await teamScreen(sb, session, me);
+      if (!me.approved) { me = await waitApproval(sb, session, me); if (!me) return null; }
+      CLOUD.team = teams ? me.team_id : null; CLOUD.teams = teams;
+      closeScreen();
+      CLOUD.uid = session.user.id; CLOUD.me = me; CLOUD.email = session.user.email || '';
+      CLOUD.viewer = me.role === 'kijker';
+      CLOUD.db = makeDb(sb, CLOUD.uid); CLOUD.assets = makeAssets(sb);
+      return CLOUD;
+    } catch (e) {
+      console.warn('cloud', e); CLOUD.error = String(e && e.message || e); closeScreen(); return null;
+    }
+  })();
+
+  /* ---------- Hele team: alle werkdagen (voor het overzicht) ---------- */
+  CLOUD.teamWorkdays = (cb) => {
+    const sb = CLOUD.sb; let alive = true, t = null;
+    const run = async () => {
+      if (!alive) return;
+      try {
+        const out = []; let from = 0;
+        for (;;) {
+          const { data, error } = await sb.from('docs').select('scope,id,data').like('scope', 'data/users/%/app/workdays').range(from, from + 999);
+          if (error) throw error; out.push(...data); if (data.length < 1000) break; from += 1000;
+        }
+        if (alive) cb(out.map((r) => ({ ...r.data, id: r.id, uid: r.scope.split('/')[2] })).filter((w) => !w.deleted));
+      } catch (e) { console.warn('team', e); if (alive) cb(null, e); }
+    };
+    const kick = () => { clearTimeout(t); t = setTimeout(run, 400); };
+    const ch = sb.channel('team-' + Math.random().toString(36).slice(2)).on('postgres_changes', { event: '*', schema: 'public', table: 'docs' }, (p) => {
+      const sc = (p.new && p.new.scope) || (p.old && p.old.scope) || ''; if (/\/app\/workdays$/.test(sc) || sc === '*') kick();
+    }).subscribe();
+    const iv = setInterval(kick, 60000); const onVis = () => { if (!document.hidden) kick(); };
+    document.addEventListener('visibilitychange', onVis);
+    run();
+    return () => { alive = false; clearInterval(iv); document.removeEventListener('visibilitychange', onVis); try { sb.removeChannel(ch); } catch (e) { /* */ } };
+  };
+
+  CLOUD.members = async () => { const { data, error } = await CLOUD.sb.from('members').select('*').order('created_at'); if (error) throw error; return data; };
+  CLOUD.setMember = async (id, patch) => { const { error } = await CLOUD.sb.from('members').update(patch).eq('user_id', id); if (error) throw error; };
+  CLOUD.removeMember = async (id) => { const { error } = await CLOUD.sb.from('members').delete().eq('user_id', id); if (error) throw error; };
+  CLOUD.switchRole = async (role) => {
+    await CLOUD.setMember(CLOUD.uid, { role });
+    const me = { ...CLOUD.me, role }; try { localStorage.setItem(ME_KEY, JSON.stringify(me)); } catch (e) { /* */ }
+    location.hash = ''; location.reload();
+  };
+  CLOUD.roleSwitch = () => (CLOUD.me && CLOUD.me.admin ? `<div class="rolesw"><span>Mijn rol</span><div class="seg" id="role-sw"><button data-role="inmeter" class="${CLOUD.viewer ? '' : 'on'}">Inmeter</button><button data-role="kijker" class="${CLOUD.viewer ? 'on' : ''}">Meekijker</button></div></div><p class="tiny mut">Als beheerder wissel je hier tussen de inmeter-app en het meekijk-overzicht.</p>` : '');
+  CLOUD.bindRoleSwitch = (root) => { root.querySelectorAll('#role-sw [data-role]').forEach((b) => { b.onclick = () => { if ((b.dataset.role === 'kijker') !== !!CLOUD.viewer) CLOUD.switchRole(b.dataset.role); }; }); };
+  CLOUD.teamInfo = async () => { if (!CLOUD.teams) return null; const { data, error } = await CLOUD.sb.from('teams').select('*').eq('id', CLOUD.team).maybeSingle(); if (error) throw error; return data; };
+  CLOUD.renameTeam = async (name) => { const { error } = await CLOUD.sb.from('teams').update({ name }).eq('id', CLOUD.team); if (error) throw error; };
+  CLOUD.newTeamCode = async () => { const { data, error } = await CLOUD.sb.rpc('new_team_code'); if (error) throw error; return data; };
+  CLOUD.setPassword = async (id, pw) => { const { error } = await CLOUD.sb.rpc('admin_set_password', { member: id, new_password: pw }); if (error) throw error; };
+  CLOUD.errors = async () => { const { data, error } = await CLOUD.sb.from('app_errors').select('created_at,user_id,version,msg,url').order('created_at', { ascending: false }).limit(30); if (error) throw error; return data; };
+  CLOUD.deleteMe = async (fileIds) => {
+    const ids = [...new Set((fileIds || []).filter(Boolean))];
+    for (let i = 0; i < ids.length; i += 100) { try { await CLOUD.sb.storage.from('files').remove(ids.slice(i, i + 100)); } catch (e) { /* bestanden van anderen blijven staan */ } }
+    const { error } = await CLOUD.sb.rpc('delete_me'); if (error) throw error;
+    try { await CLOUD.sb.auth.signOut(); } catch (e) { /* */ }
+    try { for (const k of [ME_KEY, 'gvwr-uid', SKIP]) localStorage.removeItem(k); indexedDB.deleteDatabase('glasvezel-werkregistratie'); } catch (e) { /* */ }
+  };
+  // Foutmeldingen automatisch bewaren (max. 10 per sessie, zonder dubbele)
+  const sentErr = new Set();
+  CLOUD.logError = (msg, stack) => {
+    try {
+      if (!CLOUD.uid || !CLOUD.teams || sentErr.size >= 10) return; const m = String(msg || '').slice(0, 500);
+      if (!m || sentErr.has(m) || /ResizeObserver|Script error|AbortError|NotAllowedError|Failed to fetch|NetworkError|Load failed/i.test(m)) return; sentErr.add(m);
+      CLOUD.sb.from('app_errors').insert({ user_id: CLOUD.uid, version: window.APP_VERSION || '', msg: m, stack: String(stack || '').slice(0, 2000), url: location.hash.slice(0, 100), ua: navigator.userAgent.slice(0, 200) }).then(() => {}, () => {});
+    } catch (e) { /* */ }
+  };
+  window.addEventListener('error', (e) => CLOUD.logError(e.message, e.error && e.error.stack));
+  window.addEventListener('unhandledrejection', (e) => { const r = e.reason; CLOUD.logError(r && r.message || String(r), r && r.stack); });
+  CLOUD.signOut = async () => { try { await CLOUD.sb.auth.signOut(); } catch (e) { /* */ } location.reload(); };
+  CLOUD.signIn = () => { try { localStorage.removeItem(SKIP); } catch (e) { /* */ } location.reload(); };
+
+  const base = C.use;
+  C.use = async (name) => {
+    if (name === 'db' || name === 'user' || name === 'assets') {
+      const c = await CLOUD.ready; if (!c) return null;
+      if (name === 'db') return c.db;
+      if (name === 'assets') return c.assets;
+      return { id: async () => c.uid, name: async () => c.me.name };
+    }
+    return base(name);
+  };
+  C.cloud = true;
+})();
