@@ -256,7 +256,7 @@ VIEWS.dag = {
     try {
       const warm = gpsWarm; gpsWarm = null;
       const live = (async () => (warm ? await warm : null) || (await A.deviceGeo()))();
-      let g = (await Promise.race([live, new Promise((r) => setTimeout(() => r(null), 3000))])) || (await A.fileGeo(f)) || A.lastGeo(120000) || (await Promise.race([live, new Promise((r) => setTimeout(() => r(null), 5000))]));
+      let g = (await Promise.race([live, new Promise((r) => setTimeout(() => r(null), 3000))])) || (await A.fileGeo(f)) || (A.lastGeo ? A.lastGeo(120000) : null) || (await Promise.race([live, new Promise((r) => setTimeout(() => r(null), 5000))]));
       const at = Date.now();
       const code = row ? L.normCode(row.code) : '';
       const hideName = (S.settings().stamp || {}).name === false;

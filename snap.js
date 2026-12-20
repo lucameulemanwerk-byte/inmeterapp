@@ -49,7 +49,7 @@ async function take(file, from) {
   const gp = (async () => {
     const live = (async () => (geoP ? await geoP : null) || (await A.deviceGeo()))();
     const g = await Promise.race([live, new Promise((r) => setTimeout(() => r(null), 3000))]);
-    return g || (await A.fileGeo(file)) || A.lastGeo(120000) || (await Promise.race([live, new Promise((r) => setTimeout(() => r(null), 5000))]));
+    return g || (await A.fileGeo(file)) || (A.lastGeo ? A.lastGeo(120000) : null) || (await Promise.race([live, new Promise((r) => setTimeout(() => r(null), 5000))]));
   })();
   geoP = null;
   const codes = openDps(w0);
