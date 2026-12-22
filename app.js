@@ -477,3 +477,6 @@ function showHelp() {
 }
 window.APP = { current: () => current && current.name, setTheme, setBig, showHelp, nWord, todayStatus, STANDALONE, names, activeName, nameOf, setNames, pickName, nameOpts, askNewName, fileGeo, deviceGeo, lastGeo, photosGeo, setDpGeo, GEO_SRC, geoLink, addDps, rowProject, rowProjName, dayProjects, dayClients, markDp, $, $$, esc, ic, MISS, dur, kmS, kmTxt, toast, modal, closeModal, confirmBox, saveFile, workdays, projects, projOf, projName, lastVersion, ensureTpCode, projectForCode, VIEWS, pagehead, topbar: pagehead, renderSync, newWorkday, duplicateWorkday, loadScript, pdfLibs, CAP, route, rerender, kpi, statusBadge, dpBadge, codesHtml, dpStatus };
 }
+
+// Vraag de browser om de opgeslagen gegevens (foto's die nog niet verstuurd zijn) nooit zelf op te ruimen bij weinig ruimte.
+try { if (navigator.storage && navigator.storage.persist) navigator.storage.persisted().then((p) => p || navigator.storage.persist()).catch(() => {}); } catch (e) { /* niet ondersteund */ }
