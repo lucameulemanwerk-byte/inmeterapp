@@ -36,7 +36,7 @@ VIEWS.dag = {
       ${panel('T', '1', 'Tijdregistratie', `<div class="tgrid">${tf('departHome', 'Vertrek thuis')}${tf('arriveSite', 'Aankomst locatie')}${tf('endWork', 'Einde werk')}${tf('departSite', 'Vertrek locatie')}${tf('arriveHome', 'Aankomst thuis')}</div>
         <label class="gpscam" id="gps-T">${ic('cam')}<span><b>GPS-camera</b><small>Incheck, DP-foto of uitcheck met locatie en tijd</small></span><input type="file" accept="image/*" capture="environment" data-snap="dag"></label>
         <div class="fg" style="margin-top:10px">
-          <div><label for="f-emp">Inmeter</label><select id="f-emp">${A.nameOpts(W.employee === undefined ? A.activeName() : W.employee)}</select></div>
+          <div><label for="f-emp">Inmeter</label><select id="f-emp">${A.nameOpts(W.employee || A.activeName())}</select></div>
           <div><label for="f-km">Gereden km (handmatig)</label><input id="f-km" inputmode="decimal" data-num="km" value="${W.km === null || W.km === undefined ? '' : esc(String(W.km).replace('.', ','))}" placeholder="bijv. 84,5"></div>
         </div>
         <div style="margin-top:10px"><div class="row" style="margin-bottom:6px"><span class="lbl grow" style="margin:0">Pauzes (alleen geregistreerde pauzes worden afgetrokken)</span><button class="btn sm" id="pz-add">${ic('plus')} Pauze</button></div><div id="pz"></div></div>`)}

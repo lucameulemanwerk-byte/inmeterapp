@@ -12,7 +12,7 @@
     { s: ['#tabbar a[data-v="kaart"]', '#side a[data-v="kaart"]'], t: 'DP-kaart', x: 'Al je DP\'s per project. <b>Rood</b> is open, <b>groen</b> is geüpload. Een DP-foto maakt een DP meteen groen.' },
     { s: ['#tabbar a[data-v="week"]', '#side a[data-v="week"]'], t: 'Weekstaat', x: 'Aan het eind van de week maak je hier met één tik de weekstaat, als PDF of Excel, voor de aannemer of je factuur.' },
     { s: ['#tabbar a[data-v="live"]', '#side a[data-v="live"]'], t: 'Team', dyn: true, x: 'Hier zie je live wat het team doet, en het team ziet jouw incheck, DP\'s en foto\'s.' },
-    { s: ['.chat-hd', '#side .chat-link'], t: 'Chat', x: 'Een vraag aan de planner of een collega? Stuur hier een bericht of foto. Teamchat of privé, zonder WhatsApp.' },
+    { opt: 1, s: ['.chat-hd', '#side .chat-link'], t: 'Chat', x: 'Een vraag aan de planner of een collega? Stuur hier een bericht of foto. Teamchat of privé, zonder WhatsApp.' },
     { s: ['#sync'], t: 'Opgeslagen en verstuurd', x: 'Hier zie je of alles verstuurd is. Zonder bereik bewaart de app alles en stuurt het later vanzelf door.' },
     { s: ['.dh a[href="#instellingen"]', '#side a[data-v="instellingen"]'], t: 'Instellingen en uitleg', x: 'Je naam, standaardproject, herinnering voor uitchecken, licht of donker, en de volledige <b>Uitleg</b>.' },
     { t: 'Klaar!', x: 'Je weet nu hoe het werkt. Ga op locatie naar de gele camera en maak je incheck-foto. Werk je zonder bereik? Alles gaat gewoon door en wordt later verstuurd.' },
@@ -24,7 +24,7 @@
     { s: ['#tm-r'], t: 'Vandaag of 7 dagen', x: 'Wissel tussen vandaag en de afgelopen week.' },
     { s: ['#tabbar a[data-v="tprojs"]', '#side a[data-v="tprojs"]'], t: 'Projecten', x: 'Per project elke DP met status, datum, wie hem deed, de foto\'s en de locatie in Google Maps.' },
     { s: ['#tabbar a[data-v="tfotos"]', '#side a[data-v="tfotos"]'], t: 'Foto\'s', x: 'Alle foto\'s van het team, nieuwste eerst. Filter op persoon, project en soort.' },
-    { s: ['#tabbar a[data-v="chat"]', '#side a[data-v="chat"]'], t: 'Chat', x: 'Stuur de inmeters een bericht of foto. Aan het hele team of aan één persoon.' },
+    { opt: 1, s: ['#tabbar a[data-v="chat"]', '#side a[data-v="chat"]'], t: 'Chat', x: 'Stuur de inmeters een bericht of foto. Aan het hele team of aan één persoon.' },
     { s: ['#tabbar a[data-v="account"]', '#side a[data-v="account"]'], t: 'Account en uitleg', x: 'Je gegevens, uitloggen en de volledige uitleg.' },
     { t: 'Klaar!', x: 'Alles wat het team vastlegt, verschijnt hier vanzelf. Je hoeft niets te verversen.' },
   ];
@@ -81,7 +81,7 @@
     try { if (!force && localStorage.getItem(KEY)) return false; } catch (e) { /* */ }
     if (st) end(false);
     const C = window.CLOUD; const viewer = !!(C && C.uid && C.viewer);
-    const steps = (viewer ? KIJKER : INMETER).map((s) => ({ ...s }));
+    const steps = (viewer ? KIJKER : INMETER).filter((s) => !s.opt || pick(s.s)).map((s) => ({ ...s }));
     const root = document.createElement('div'); root.className = 'tour'; root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-label', 'Rondleiding');
     root.innerHTML = '<svg class="tour-dim" aria-hidden="true"><path fill-rule="evenodd"/></svg><div class="tour-hole"></div><div class="tour-arr"></div><div class="tour-point" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16M5 13l7 7 7-7"/></svg></div><div class="tour-bub"></div>';
     root.addEventListener('click', (e) => { const b = e.target.closest('[data-t]'); if (!b) return; const a = b.dataset.t; if (a === 'skip') end(true); else if (a === 'prev') go(st.i - 1); else go(st.i + 1); });

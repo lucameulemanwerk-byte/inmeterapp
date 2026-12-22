@@ -99,7 +99,7 @@ async function save(file, act, code, g) {
   let w = target(); let created = false;
   if (!w) {
     const pid = (code && (A.projectForCode(code) || {}).id) || st.lastProjectId || null; const pr = pid ? S.get('projects', pid) : null;
-    w = { id: S.newId('w'), regNo: L.regNumber(today), ...L.dayMeta(today), status: 'concept', employee: st.employee || '', projectId: pr ? pr.id : null, projectName: pr ? pr.name : '', village: pr ? (pr.village || '') : '', times: {}, pauses: [], tpRows: [], photos: [], reports: [], km: null, arrivalNotes: '', remarks: '', endNotes: '', firstTp: '' };
+    w = { id: S.newId('w'), regNo: L.regNumber(today), ...L.dayMeta(today), status: 'concept', employee: A.activeName() || '', projectId: pr ? pr.id : null, projectName: pr ? pr.name : '', village: pr ? (pr.village || '') : '', times: {}, pauses: [], tpRows: [], photos: [], reports: [], km: null, arrivalNotes: '', remarks: '', endNotes: '', firstTp: '' };
     created = true;
   } else w = clone(w);
   w.times = w.times || {}; w.photos = w.photos || []; w.tpRows = w.tpRows || [];

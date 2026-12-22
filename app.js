@@ -136,7 +136,7 @@ function dpStatus() {
 
 /* ---------- Namen (meerdere inmeters) ---------- */
 const STANDALONE = !!(window.claude && window.claude.standalone);
-function names() { const st = S.settings(); const out = []; for (const n of [...(st.names || []), st.employee]) { const t = String(n || '').trim(); if (t && !out.some((x) => x.toLowerCase() === t.toLowerCase())) out.push(t); } return out; }
+function names() { const st = S.settings(); const out = []; for (const n of [...(st.names || []), st.employee]) { const t = String(n || '').trim(); if (t && !out.some((x) => x.toLowerCase() === t.toLowerCase())) out.push(t); } const cn = window.CLOUD && window.CLOUD.me && String(window.CLOUD.me.name || '').trim(); if (cn && !out.some((x) => x.toLowerCase() === cn.toLowerCase())) out.unshift(cn); return out; }
 const activeName = () => S.settings().employee || (window.CLOUD && window.CLOUD.me && window.CLOUD.me.name) || '';
 const nameOf = (w) => (w && w.employee) || activeName();
 async function setNames(list, active) { await S.save('settings', 'main', { ...S.settings(), names: list, employee: active }); }
@@ -310,7 +310,7 @@ async function newWorkday(prefill) {
   const p = modal(`<h2>Nieuwe werkdag</h2>
   <div class="fg">
     <div><label for="nw-date">Datum</label><input type="date" id="nw-date" value="${esc(prefill && prefill.date || today)}" max="${esc(L.addDays(today, 1))}"></div>
-    <div><label for="nw-emp">Inmeter</label><select id="nw-emp">${nameOpts(st.employee || '')}</select></div>
+    <div><label for="nw-emp">Inmeter</label><select id="nw-emp">${nameOpts(activeName())}</select></div>
     <div><label for="nw-proj">Project</label><select id="nw-proj"><option value="">Later kiezen</option>${projects().map((x) => `<option value="${esc(x.id)}"${x.id === last ? ' selected' : ''}>${esc(x.name)}${x.prefixes ? ' (' + esc(x.prefixes) + ')' : ''}</option>`).join('')}</select></div>
   </div>
   <label class="chk"><input type="checkbox" id="nw-now" checked> Vertrek thuis nu registreren (<span class="num">${esc(L.nowHHMM())}</span>)</label>
@@ -430,7 +430,7 @@ VIEWS.dashboard = {
 
     el.innerHTML = `<div class="dash">
       <header class="dh"><div class="grow"><h1>${esc(L.fmtDateLong(today).replace(/ \d{4}$/, '').replace(/^./, (c) => c.toUpperCase()))}</h1>
-        <div class="dh-sub">Week ${k.week} · <button class="namebtn" data-name>${ic('user')} ${esc(st.employee || 'Kies naam')}</button>${live ? ' · <a class="livebtn" href="#live"><i></i>Live</a>' : ''}</div></div>
+        <div class="dh-sub">Week ${k.week} · <button class="namebtn" data-name>${ic('user')} ${esc(activeName() || 'Kies naam')}</button>${live ? ' · <a class="livebtn" href="#live"><i></i>Live</a>' : ''}</div></div>
         <span id="sync"></span>${chatBtn()}<a class="btn sm ic mob" href="#instellingen" aria-label="Instellingen">${ic('gear')}</a></header>
       <div class="dgrid${side ? '' : ' one'}"><div>
         <section class="today">${todayHtml}</section>
