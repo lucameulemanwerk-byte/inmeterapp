@@ -119,7 +119,7 @@
     else if (travelOut.min !== null || travelBack.min !== null) { travelTotal = (travelOut.min || 0) + (travelBack.min || 0); travelPartial = true; }
     const km = (typeof w.km === 'number' && !Number.isNaN(w.km)) ? w.km : null;
     const missing = TIJDVELDEN.filter(([k]) => hhmmToMin(t[k]) === null).map(([, l]) => l);
-    if (km === null) missing.push('Kilometers');
+    if (km === null) missing.push('Gereden kilometers');
     const overnight = [travelOut, workGross, onSite, travelBack, presence].some((x) => x.overnight);
     // volgorde-controle
     const order = [];
@@ -270,7 +270,7 @@
     if (c.netWork !== null) f.berekend['Werkuren'] = fmtDur(c.netWork);
     if (c.pausesRegistered) f.berekend['Pauze'] = fmtDur(c.pauses);
     if (c.travelTotal !== null && !c.travelPartial) f.berekend['Reistijd'] = fmtDur(c.travelTotal);
-    if (c.km !== null) f.berekend['Kilometers'] = c.km;
+    if (c.km !== null) f.berekend['Gereden kilometers'] = c.km;
     for (const g of dpGroups(w, nameOf)) f.dpsPerProject.push({ project: g.project || null, dps: g.rows.map((r) => ({ dp: r.code, status: DP_STATUS_TXT[r.status], opmerking: r.note || undefined })) });
     for (const v of [w.arrivalNotes, w.remarks, w.endNotes]) if (v && v.trim()) f.opmerkingen.push(v.trim());
     return f;
@@ -287,7 +287,7 @@
     const lines = [];
     if (num(rates.hourRate)) lines.push({ key: 'uren', label: 'Werkuren', qty: a.net / 60, unit: 'uur', rate: rates.hourRate, amount: cents(a.net / 60 * rates.hourRate), note: '' });
     if (num(rates.travelRate)) lines.push({ key: 'reis', label: 'Reisuren', qty: a.travel / 60, unit: 'uur', rate: rates.travelRate, amount: cents(a.travel / 60 * rates.travelRate), note: '' });
-    if (num(rates.kmRate)) lines.push({ key: 'km', label: 'Kilometers', qty: a.km, unit: 'km', rate: rates.kmRate, amount: cents(a.km * rates.kmRate), note: '' });
+    if (num(rates.kmRate)) lines.push({ key: 'km', label: 'Gereden kilometers', qty: a.km, unit: 'km', rate: rates.kmRate, amount: cents(a.km * rates.kmRate), note: '' });
     if (num(rates.perDp)) { const dps = new Set(); for (const d of days) for (const r of d.tpRows || []) { const c2 = normCode(r.code); if (c2) dps.add(c2); } lines.push({ key: 'dp', label: "Ingemeten DP's", qty: dps.size, unit: 'DP', rate: rates.perDp, amount: cents(dps.size * rates.perDp), note: '' }); }
     const subtotal = cents(lines.reduce((s, l) => s + l.amount, 0));
     const vatPct = typeof rates.vat === 'number' ? rates.vat : 21;

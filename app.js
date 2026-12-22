@@ -436,7 +436,7 @@ VIEWS.dashboard = {
         <section class="today">${todayHtml}</section>
         <nav class="minor"><button data-qdp>${ic('plus')} DP's</button><button data-qproj>${ic('plus')} Project</button><a href="#archief">${ic('archive')} Archief</a></nav>
         <section class="dsec"><h2>Week ${k.week} <span class="mut">${esc(L.fmtDateShort(mon).slice(0, 5))} – ${esc(L.fmtDateShort(L.addDays(mon, 6)).slice(0, 5))}</span><a class="more" href="#week">Weekstaat</a></h2>
-          <div class="stats">${stat('Werkuren', L.fmtDur(aW.net), !aW.net, aW.days ? nWord(aW.days, 'werkdag', 'werkdagen') : '')}${stat('Reistijd', L.fmtDur(aW.travel), !aW.travel)}${stat('Km', kmS(aW.km), !aW.km)}${stat("DP's", String(aW.uniqueCodes), !aW.uniqueCodes)}</div>
+          <div class="stats">${stat('Werkuren', L.fmtDur(aW.net), !aW.net, aW.days ? nWord(aW.days, 'werkdag', 'werkdagen') : '')}${stat('Reistijd', L.fmtDur(aW.travel), !aW.travel)}${stat('Gereden km', kmS(aW.km), !aW.km)}${stat("DP's", String(aW.uniqueCodes), !aW.uniqueCodes)}</div>
           <div class="week">${rows}</div></section>
       </div><div>${side || ''}</div></div></div>`;
     renderSync();

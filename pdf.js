@@ -128,7 +128,7 @@
     if (c.pausesRegistered) right.push(['Pauze', L.fmtDur(c.pauses) + ' u']);
     if (c.travelTotal !== null && !c.travelPartial) right.push(['Reistijd', L.fmtDur(c.travelTotal) + ' u']);
     if (c.presence !== null) right.push(['Totaal incl. reizen', L.fmtDur(c.presence) + ' u']);
-    if (c.km !== null) right.push(['Kilometers', String(c.km).replace('.', ',') + ' km']);
+    if (c.km !== null) right.push(['Gereden kilometers', String(c.km).replace('.', ',') + ' km']);
     if (left.length || right.length) {
       heading(ctx, 'Tijden en kilometers');
       const n = Math.max(left.length, right.length), body = [];
@@ -239,7 +239,7 @@
       ['Werkdagen', String(agg.days)],
       ['Werkuren', L.fmtDur(agg.net) + ' u'],
       ['Reistijd', L.fmtDur(agg.travel) + ' u'],
-      ['Kilometers', km(agg.km) + ' km'],
+      ['Gereden kilometers', km(agg.km) + ' km'],
       ["DP's ingemeten", String(nDp)],
       ['Geüpload', String(nUp)],
     ]);
@@ -267,7 +267,7 @@
     } else days.forEach((d) => body.push(rowFor(d)));
     const R = { halign: 'right' };
     table(ctx, {
-      head: [['Datum', (nProj > 1 ? 'Projecten' : 'Project') + (multiName ? ' / inmeter' : ''), "DP's", 'Vertrek', 'Aankomst', 'Einde', 'Thuis', ...(hasP ? ['Pauze'] : []), 'Werkuren', 'Reistijd', 'Km']],
+      head: [['Datum', (nProj > 1 ? 'Projecten' : 'Project') + (multiName ? ' / inmeter' : ''), "DP's", 'Vertrek', 'Aankomst', 'Einde', 'Thuis', ...(hasP ? ['Pauze'] : []), 'Werkuren', 'Reistijd', 'Gereden km']],
       styles: { fontSize: 8, cellPadding: 1.6 },
       columnStyles: Object.assign({ 0: { cellWidth: 19 }, 1: { cellWidth: 34 }, 2: { cellWidth: hasP ? 78 : 90, fontSize: 7.4 }, 3: R, 4: R, 5: R, 6: R, 7: R, 8: R, 9: R, 10: R }, { [hasP ? 8 : 7]: { halign: 'right', fontStyle: 'bold' } }),
       body,
@@ -278,7 +278,7 @@
       for (const d of days) { const k = L.isoWeek(d.date); const key = k.weekYear + '-' + String(k.week).padStart(2, '0'); if (!weeks.has(key)) weeks.set(key, { k, days: [] }); weeks.get(key).days.push(d); }
       heading(ctx, 'Subtotalen per week');
       table(ctx, {
-        head: [['Week', 'Werkdagen', 'Werkuren', 'Reistijd', 'Km', "DP's"]],
+        head: [['Week', 'Werkdagen', 'Werkuren', 'Reistijd', 'Gereden km', "DP's"]],
         columnStyles: { 1: R, 2: R, 3: R, 4: R, 5: R },
         body: [...weeks.values()].map(({ k, days: ds }) => { const a = L.aggregate(ds); return [`Week ${k.week} (${k.weekYear})`, String(a.days), L.fmtDur(a.net), L.fmtDur(a.travel), km(a.km), String(a.uniqueCodes)]; }),
       });

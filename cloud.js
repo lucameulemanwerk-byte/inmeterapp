@@ -17,6 +17,48 @@ window.CLOUD_CONFIG = window.CLOUD_CONFIG || { url: 'https://ddwvbmpcaofxqtnxyzf
 
   const CLOUD = window.CLOUD = { on: true, sb: null, uid: null, me: null, ready: null, assetUrl: (id) => `${CFG.url}/storage/v1/object/public/files/${encodeURIComponent(id)}` };
 
+  // Uitnodigingslink (…/inmeterapp/?team=CODE): code onthouden en bij het aanmelden alvast invullen.
+  const INV = 'gw-invite';
+  try {
+    const q = new URLSearchParams(location.search); const c = (q.get('team') || '').trim().toUpperCase();
+    if (/^[A-Z0-9]{4,8}$/.test(c)) { localStorage.setItem(INV, c); q.delete('team'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash); }
+  } catch (e) { /* */ }
+  const invite = () => { try { return localStorage.getItem(INV) || ''; } catch (e) { return ''; } };
+  CLOUD.invite = invite;
+  CLOUD.inviteLink = (code) => 'https://lucameulemanwerk-byte.github.io/inmeterapp/?team=' + encodeURIComponent(code);
+  CLOUD.inviteText = (name, code) => `Doe mee met ons team "${name}" in InmeterApp.\n\n1. Open deze link: ${CLOUD.inviteLink(code)}\n2. Maak een account (naam, e-mail, wachtwoord).\n3. De teamcode ${code} staat dan al klaar.\n\nGebruik je de Android-app? Kies dan "Ik heb een teamcode" en vul ${code} in.`;
+
+  /* ---------- Uitleg voor nieuwe mensen: korte rondleiding vóór het aanmelden ---------- */
+  const INTRO = [
+    { ic: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>', t: 'Maak een foto op locatie', x: 'Tik op de gele camera. Tijd, GPS, adres en een kaartje komen er vanzelf op.', b: 'Geen gedoe met losse apps meer.' },
+    { ic: '<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>', t: 'Kies wat het is', x: '<b>Incheck</b>, <b>DP-foto</b>, <b>Werkfoto</b> of <b>Uitcheck</b>. Je werkdag en je uren vullen zich vanzelf.', b: 'Eén tik per foto.' },
+    { ic: '<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>', t: "DP's worden groen", x: 'Op de DP-kaart is <b>rood</b> nog open en <b>groen</b> geüpload. Een DP-foto maakt hem meteen groen.', b: 'Altijd zien wat er nog moet.' },
+    { ic: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/>', t: 'Weekstaat met één tik', x: 'Werkuren, gereden kilometers en DP\'s per project. Als PDF of Excel, klaar voor de aannemer.', b: 'Nooit meer uren overtikken.' },
+    { ic: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>', t: 'Live meekijken en chatten', x: 'Aannemer en planner zien live wie waar is, elke DP en elke foto. Even iets vragen? Gebruik de chat.', b: 'Alles bij het werk, zonder WhatsApp.' },
+    { ic: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/>', t: 'Zo begin je', x: '<ol class="intro-ol"><li><b>Account maken</b> met naam, e-mail en wachtwoord.</li><li><b>Teamcode</b> invullen, of zelf een team starten.</li><li><b>Klaar</b>: de app laat je daarna stap voor stap zien waar alles zit.</li></ol>', b: 'Gratis. Werkt op telefoon, tablet en computer.' },
+  ];
+  function intro(done) {
+    let i = 0;
+    const box = document.createElement('div'); box.className = 'intro'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Zo werkt InmeterApp');
+    const draw = () => {
+      const s = INTRO[i], last = i === INTRO.length - 1;
+      box.innerHTML = `<div class="intro-card">
+        <div class="intro-top"><span>Zo werkt InmeterApp</span><button class="intro-x" data-i="skip" aria-label="Sluiten">Overslaan</button></div>
+        <div class="intro-art"><div class="intro-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${s.ic}</svg></div><div class="intro-bub">${s.b}</div></div>
+        <div class="intro-n">${i + 1} / ${INTRO.length}</div><h2>${s.t}</h2><div class="intro-x2">${s.x}</div>
+        <div class="intro-dots">${INTRO.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('')}</div>
+        <div class="intro-acts">${i ? '<button class="btn" data-i="prev">Vorige</button>' : '<span></span>'}<button class="btn pri big" data-i="next">${last ? 'Account maken' : 'Volgende <span aria-hidden="true">→</span>'}</button></div></div>`;
+      const nb = box.querySelector('[data-i="next"]'); if (nb) nb.focus({ preventScroll: true });
+    };
+    const close = (go) => { try { localStorage.setItem('gw-intro-seen', '1'); } catch (e) { /* */ } box.remove(); document.removeEventListener('keydown', key); done && done(go); };
+    const key = (e) => { if (e.key === 'Escape') close(false); else if (e.key === 'ArrowRight') { if (i < INTRO.length - 1) { i++; draw(); } } else if (e.key === 'ArrowLeft') { if (i) { i--; draw(); } } };
+    box.addEventListener('click', (e) => { const b = e.target.closest('[data-i]'); if (!b) return; const a = b.dataset.i; if (a === 'skip') close(false); else if (a === 'prev') { i = Math.max(0, i - 1); draw(); } else if (i === INTRO.length - 1) close(true); else { i++; draw(); } });
+    let sx = null; box.addEventListener('touchstart', (e) => { sx = e.touches[0].clientX; }, { passive: true });
+    box.addEventListener('touchend', (e) => { if (sx === null) return; const dx = e.changedTouches[0].clientX - sx; sx = null; if (dx < -50 && i < INTRO.length - 1) { i++; draw(); } else if (dx > 50 && i) { i--; draw(); } });
+    document.addEventListener('keydown', key); document.body.appendChild(box); draw();
+  }
+  CLOUD.intro = intro;
+
   function loadLib() {
     if (window.supabase) return Promise.resolve();
     return new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'lib/supabase.js'; s.onload = res; s.onerror = () => rej(new Error('Supabase-bibliotheek niet gevonden')); document.head.appendChild(s); });
@@ -131,7 +173,10 @@ window.CLOUD_CONFIG = window.CLOUD_CONFIG || { url: 'https://ddwvbmpcaofxqtnxyzf
       const draw = (note, err) => {
         let el;
         if (mode === 'welkom') {
+          const inv = invite();
           el = screen(`<p class="auth-sub">Werk registreren en live meekijken met het hele team.</p>
+            ${inv ? `<div class="auth-inv"><b>Je bent uitgenodigd voor een team.</b> Kies hieronder wie je bent en maak een account. De teamcode <b>${esc(inv)}</b> staat dan al klaar.</div>` : ''}
+            <button class="intro-open" id="au-intro"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M10 8l6 4-6 4z"/></svg><span><b>Nieuw hier? Bekijk hoe het werkt</b><small>6 korte stappen, 30 seconden</small></span></button>
             <div class="role-pick">${Object.entries(ROLE).map(([k, r]) => `<button class="role" data-role="${k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">${r.ic}</svg><span><b>${r.t}</b><small>${esc(r.s)}</small></span></button>`).join('')}</div>
             <ol class="how"><li><b>Account maken</b> met je naam en e-mail.</li><li><b>Goedkeuring</b>: de beheerder laat je toe tot het team.</li><li><b>Klaar</b>: inmeters tikken op de camera, meekijkers zien alles live.</li></ol>
             ${note ? `<div class="auth-note">${esc(note)}</div>` : ''}
@@ -139,6 +184,9 @@ window.CLOUD_CONFIG = window.CLOUD_CONFIG || { url: 'https://ddwvbmpcaofxqtnxyzf
             <button class="auth-link mut" id="au-skip">Zonder account verder (alleen op dit toestel)</button>`);
           el.querySelectorAll('[data-role]').forEach((b) => { b.onclick = () => { role = b.dataset.role; mode = 'up'; draw(); }; });
           el.querySelector('#au-in').onclick = () => { mode = 'in'; draw(); };
+          el.querySelector('#au-intro').onclick = () => intro((go) => { if (go) { const b = document.querySelector('#auth [data-role="inmeter"]'); if (b) { b.classList.add('pulse'); b.focus(); } } });
+          let seen = false; try { seen = !!(localStorage.getItem('gw-intro-seen') || localStorage.getItem('gw-tour-done')); } catch (e) { /* */ }
+          if (!seen && !note) setTimeout(() => { if (document.getElementById('au-intro')) intro((go) => { if (go) { const b = document.querySelector('#auth [data-role="inmeter"]'); if (b) { b.classList.add('pulse'); b.focus(); } } }); }, 300);
         } else {
           if (mode === 'forgot') {
             el = screen(`<p class="auth-sub">Vul je e-mailadres in. Je krijgt een mail met een link om een nieuw wachtwoord te kiezen.</p>
@@ -228,10 +276,13 @@ window.CLOUD_CONFIG = window.CLOUD_CONFIG || { url: 'https://ddwvbmpcaofxqtnxyzf
           ${err ? `<div class="auth-err">${esc(err)}</div>` : ''}
           <button class="auth-link" id="au-out">Uitloggen</button>`);
         el.querySelector('#au-out').onclick = async () => { await sb.auth.signOut(); location.reload(); };
+        const inv = invite();
+        if (inv && !err) { const ci = el.querySelector('#au-code'); ci.value = inv; const f = el.querySelector('#au-join'); f.classList.add('pulse'); f.insertAdjacentHTML('afterbegin', '<span class="tp-hint">Je code staat al klaar. Tik op <b>Aanmelden bij team</b>.</span>'); }
         const go = async (fn, args, b) => {
           b.disabled = true; b.textContent = 'Bezig…';
           const { error } = await sb.rpc(fn, args);
           if (error) { draw(/Onbekende/i.test(error.message || '') ? 'Deze teamcode bestaat niet. Controleer de code.' : /network|fetch/i.test(error.message || '') ? 'Geen verbinding. Probeer het opnieuw.' : error.message); return; }
+          try { localStorage.removeItem(INV); } catch (e) { /* */ }
           const { data } = await sb.from('members').select('*').eq('user_id', session.user.id).maybeSingle();
           resolve(data || me);
         };

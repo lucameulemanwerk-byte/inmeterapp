@@ -200,7 +200,7 @@ VIEWS.dag = {
       ${row('Reistijd terug', rng('departSite', 'arriveHome'), dur(c.travelBack))}
       ${row('Reistijd totaal', 'heen + terug', dur(c.travelTotal, c.travelPartial))}
       ${row('Aanwezig incl. reizen', rng('departHome', 'arriveHome'), dur(c.presence), true)}
-      ${row('Kilometers', '', kmTxt(c.km))}
+      ${row('Gereden kilometers', '', kmTxt(c.km))}
       ${row("DP's ingemeten", A.dayProjects(W).join(', '), String(c.tp.uniqueCodes), true)}
       ${row('Waarvan geüpload', '', String(upl))}</table>`;
     $('#tp-tot').innerHTML = `<div><b>${c.tp.uniqueCodes}</b>DP's</div><div><b>${upl}</b>geüpload</div>`;

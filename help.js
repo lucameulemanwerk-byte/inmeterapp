@@ -16,7 +16,7 @@ const TOPICS = [
     <li>Kies <b>Ik heb een teamcode</b> en vul de code in die je van je werkgever kreeg. Of start een <b>nieuw team</b> voor je eigen bedrijf; dan ben jij de beheerder.</li>
     <li>De beheerder keurt je aanvraag goed. Tot die tijd zie je "wacht op goedkeuring".</li>
     <li>Na goedkeuring zie je direct alle projecten en DP's van je team.</li></ol>
-    <p class="tip">Bij de eerste start krijg je een korte rondleiding. Opnieuw bekijken kan hierboven met <b>Rondleiding starten</b>.</p>`],
+    <p class="tip">Nieuw? Op het aanmeldscherm staat <b>Bekijk hoe het werkt</b>. Bij de eerste start krijg je een korte rondleiding met pijlen, en de eerste keer dat je een scherm opent wijst een wolkje de belangrijkste knop aan. Opnieuw bekijken kan hierboven met <b>Rondleiding starten</b>.</p>`],
   ['dag', 'Een werkdag in 4 stappen', 'i', `
     <ol><li><b>Aankomst op locatie.</b> Tik op de gele camera onderin en maak een foto. Kies <b>Incheck</b>. De werkdag wordt aangemaakt, de aankomsttijd ingevuld en je locatie vastgelegd.</li>
     <li><b>Bij elke DP.</b> Camera, foto, kies <b>DP-foto</b> en tik op de DP-code (of typ hem). De DP wordt <span class="hc groen">groen</span>: geüpload. De locatie van de foto komt op de DP.</li>
@@ -63,7 +63,7 @@ const TOPICS = [
   ['team', 'Team, teamcode en goedkeuren', 'a', `
     <h4>Elk bedrijf een eigen team</h4>
     <ol><li>De eerste van je bedrijf kiest bij het aanmelden <b>Nieuw team starten</b> en wordt beheerder.</li>
-    <li>Bij Instellingen, Teams staat de <b>teamcode</b> (6 tekens). Tik op <b>Code delen</b> om hem via WhatsApp of mail te sturen.</li>
+    <li>Bij Instellingen, Teams staat de <b>teamcode</b> (6 tekens). Tik op <b>Code delen</b> om een uitnodiging via WhatsApp of mail te sturen. Daar staat een <b>link</b> in: wie die opent, maakt een account en de teamcode staat al klaar.</li>
     <li>Collega's en meekijkers kiezen bij het aanmelden <b>Ik heb een teamcode</b> en vullen de code in.</li>
     <li>De beheerder keurt ze goed. Andere teams zien nooit iets van jouw team.</li></ol>
     <p>Code uitgelekt? Tik op <b>Nieuwe code</b>. De oude werkt dan niet meer; bestaande leden blijven in het team.</p>
@@ -129,9 +129,10 @@ VIEWS.hulp = {
   mount(el) {
     const viewer = !!(window.CLOUD && window.CLOUD.viewer);
     this.who = viewer ? 'k' : 'i';
-    el.innerHTML = `<div class="ov"><a class="back" href="${viewer ? '#account' : '#instellingen'}">‹ Terug</a><header class="ov-h"><div><h1>Uitleg</h1><p class="mut">Hoe de app werkt, stap voor stap.</p></div><button class="btn" id="hp-tour">Rondleiding starten</button></header>
+    el.innerHTML = `<div class="ov"><a class="back" href="${viewer ? '#account' : '#instellingen'}">‹ Terug</a><header class="ov-h"><div><h1>Uitleg</h1><p class="mut">Hoe de app werkt, stap voor stap.</p></div><div class="row"><button class="btn" id="hp-hints">Wolkjes opnieuw tonen</button><button class="btn pri" id="hp-tour">Rondleiding starten</button></div></header>
       <div class="tp-tools"><div class="seg" id="hp-who"><button data-w="i">Inmeter</button><button data-w="k">Meekijker</button><button data-w="a">Alles</button></div><input id="hp-q" type="search" placeholder="Zoek in de uitleg, bijv. locatie of geüpload"></div>
       <div id="hp-list"></div></div>`;
+    $('#hp-hints', el).addEventListener('click', () => { try { Object.keys(localStorage).filter((k) => k.startsWith('gw-hint-')).forEach((k) => localStorage.removeItem(k)); } catch (e) { /* */ } window.APP.toast('De wolkjes verschijnen weer als je een scherm opent'); });
     $('#hp-tour', el).addEventListener('click', () => { location.hash = viewer ? 'team' : 'dashboard'; setTimeout(() => window.TOUR && window.TOUR.start(true), 700); });
     const draw = () => { $$('#hp-who button', el).forEach((b) => b.classList.toggle('on', b.dataset.w === this.who)); render(el, $('#hp-q', el).value.trim().toLowerCase(), this.who); };
     $$('#hp-who button', el).forEach((b) => b.addEventListener('click', () => { this.who = b.dataset.w; draw(); }));
