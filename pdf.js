@@ -231,7 +231,7 @@
       const pn = g.project || 'Zonder project';
       if (!per.has(pn)) per.set(pn, new Map());
       const m = per.get(pn);
-      for (const r of g.rows) { const e = m.get(r.code) || { code: r.code, dates: [], status: 'geupload' }; e.dates.push(d.date.slice(8) + '-' + d.date.slice(5, 7)); if (r.status === 'geupload') e.status = 'geupload'; m.set(r.code, e); }
+      for (const r of g.rows) { const e = m.get(r.code) || { code: r.code, dates: [], status: 'geupload' }; e.dates.push(d.date.slice(8) + '-' + d.date.slice(5, 7)); (e.isos = e.isos || []).push(d.date); if (r.status === 'geupload') e.status = 'geupload'; m.set(r.code, e); }
     }
     if (opt.isUploaded) for (const m of per.values()) for (const e of m.values()) if (opt.isUploaded(e.code)) e.status = 'geupload';
     const nDp = [...per.values()].reduce((a, m) => a + m.size, 0);
@@ -304,26 +304,28 @@
       });
     }
     if (per.size) {
-      // Compact: vier DP's naast elkaar. Elk projectblok blijft heel; past het niet meer, dan begint het op een nieuwe pagina.
-      const COLS = 4, rowH = 5.2, headH = 7, usable = H - 22 - 28;
-      const blocks = [...per].map(([pn, m]) => { const list = [...m.values()].sort((a, b) => a.code.localeCompare(b.code)); return { pn, list, h: headH + Math.ceil(list.length / COLS) * rowH + 2 }; });
+      // Per project één regel per dag: datum, de DP's van die dag, aantal. Elk projectblok blijft heel; past het niet meer, dan begint het op een nieuwe pagina.
+      const usable = H - 22 - 28, codeW = W - 2 * M - 30 - 22;
+      ctx.doc.setFont('helvetica', 'normal'); ctx.doc.setFontSize(8.4);
+      const blocks = [...per].map(([pn, m]) => {
+        const byDay = new Map();
+        for (const e of m.values()) for (const iso of new Set(e.isos || [])) { if (!byDay.has(iso)) byDay.set(iso, []); byDay.get(iso).push(e.code); }
+        const rows = [...byDay].sort((x, y) => x[0].localeCompare(y[0])).map(([iso, cs]) => [`${L.dayName(iso).slice(0, 2)} ${L.fmtDateShort(iso)}`, cs.sort().join('    '), L.pl(cs.length, 'DP', "DP's")]);
+        const lines = rows.reduce((a, r) => a + ctx.doc.splitTextToSize(r[1], codeW - 3).length, 0);
+        return { pn, n: m.size, rows, h: 7 + rows.length * 3 + lines * 4.2 + 3 };
+      });
       ensure(ctx, 12 + Math.min(blocks[0].h, usable - 12));
       heading(ctx, "Ingemeten DP's per project");
       for (const bl of blocks) {
         if (ctx.y + bl.h > H - 22 && bl.h <= usable) { ctx.doc.addPage(); ctx.y = 28; }
-        const rows = [];
-        for (let i = 0; i < bl.list.length; i += COLS) {
-          const r = [];
-          for (let j = 0; j < COLS; j++) { const e = bl.list[i + j]; r.push(e ? e.code : '', e ? e.dates.join(', ') : ''); }
-          rows.push(r);
-        }
-        const cs = {}; for (let j = 0; j < COLS; j++) { cs[j * 2] = { fontStyle: 'bold', cellWidth: 42 }; cs[j * 2 + 1] = { textColor: GREY, cellWidth: (W - 2 * M) / COLS - 42 }; }
         table(ctx, {
-          head: [[{ content: `${bl.pn} · ${L.pl(bl.list.length, 'DP', "DP's")} ingemeten`, colSpan: COLS * 2, styles: { halign: 'left', fillColor: [227, 233, 241], textColor: NAVY, fontStyle: 'bold', fontSize: 8.8 } }]],
-          theme: 'plain', styles: { fontSize: 7.8, cellPadding: { top: 1.1, bottom: 1.1, left: 1.6, right: 1.2 }, lineColor: LINE, lineWidth: { bottom: 0.15 } },
-          alternateRowStyles: {}, rowPageBreak: 'avoid', showHead: 'everyPage', columnStyles: cs, body: rows,
+          head: [[{ content: bl.pn, colSpan: 2, styles: { halign: 'left' } }, { content: L.pl(bl.n, 'DP', "DP's"), styles: { halign: 'right' } }]],
+          headStyles: { fillColor: [227, 233, 241], textColor: NAVY, fontStyle: 'bold', fontSize: 9 },
+          theme: 'plain', styles: { fontSize: 8.4, cellPadding: { top: 1.5, bottom: 1.5, left: 2, right: 2 }, lineColor: LINE, lineWidth: { bottom: 0.15 }, valign: 'top' },
+          alternateRowStyles: {}, rowPageBreak: 'avoid', showHead: 'everyPage',
+          columnStyles: { 0: { cellWidth: 30, textColor: GREY }, 1: { cellWidth: codeW, fontStyle: 'bold' }, 2: { cellWidth: 22, halign: 'right', textColor: GREY } }, body: bl.rows,
         });
-        ctx.y -= 2;
+        ctx.y -= 1;
       }
       ctx.y += 2;
       ensure(ctx, 9);
@@ -344,25 +346,6 @@
           foot: [['Subtotaal excl. btw', '', '', { content: L.fmtMoney(b.subtotal), styles: R }], [`Btw ${String(b.vatPct).replace('.', ',')}%`, '', '', { content: L.fmtMoney(b.vat), styles: R }], ['Totaal incl. btw', '', '', { content: L.fmtMoney(b.total), styles: R }]],
         });
       }
-    }
-    // Akkoord
-    {
-      const { doc } = ctx, bh = 25, gap = 8, bw = (W - 2 * M - gap) / 2;
-      ensure(ctx, bh + 12);
-      heading(ctx, 'Akkoord');
-      const box = (x, t, name) => {
-        doc.setDrawColor(...LINE); doc.setLineWidth(0.3); doc.roundedRect(x, ctx.y, bw, bh, 1.6, 1.6, 'S');
-        doc.setTextColor(...NAVY); doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.text(clean(t), x + 4, ctx.y + 6);
-        doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...GREY);
-        const lx = x + 4, half = (bw - 12) / 2;
-        doc.text('Naam', lx, ctx.y + 13); doc.setTextColor(20, 28, 40); if (name) doc.text(clean(name), lx + 14, ctx.y + 13); doc.setTextColor(...GREY);
-        doc.line(lx + 13, ctx.y + 14, x + bw - 4, ctx.y + 14);
-        doc.text('Handtekening', lx, ctx.y + 21); doc.line(lx + 21, ctx.y + 22, lx + half + 6, ctx.y + 22);
-        doc.text('Datum', lx + half + 10, ctx.y + 21); doc.line(lx + half + 20, ctx.y + 22, x + bw - 4, ctx.y + 22);
-      };
-      box(M, 'Inmeter', s.employee || '');
-      box(M + bw + gap, 'Aannemer / opdrachtgever', '');
-      ctx.y += bh + 6;
     }
     decorate(ctx);
     return ctx.doc;

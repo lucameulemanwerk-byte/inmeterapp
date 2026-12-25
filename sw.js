@@ -1,5 +1,5 @@
 /* Offline: de app werkt zonder internet. Eerst netwerk (altijd de nieuwste versie), anders de bewaarde kopie. */
-const CACHE = 'inmeter-v11';
+const CACHE = 'inmeter-v12';
 const SHELL = ['./', './index.html', './style.css', './privacy.js', './native.js', './cloud.js', './logic.js', './pdf.js', './store.js', './app.js', './gpscam.js', './workday.js', './snap.js', './incam.js', './views.js', './kaart.js', './live.js', './team.js', './help.js', './chat.js', './tour.js', './lib/supabase.js', './manifest.webmanifest', './icons/icon-192.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
