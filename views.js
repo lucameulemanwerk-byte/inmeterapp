@@ -53,7 +53,10 @@ async function periodPdf(kind, key, label, days, extra) {
   const cur = S.get('periods', key) || { kind, key, label, versions: [] };
   const v = (Math.max(0, cur.lastV || 0, ...(cur.versions || []).map((x) => x.v)) || 0) + 1;
   const st = S.settings();
-  const doc = await window.PDF.periodReport({ jsPDF, autoTable }, { kind, title: label, ...extra, days, projectName: projName, clientsOf: A.dayClients, rowName: A.rowProjName, isUploaded: (c) => { const t = S.get('tpcodes', c); return !!(t && L.dpState(t).key === 'groen'); }, nameOf: A.nameOf, settings: { ...st, employee: [...new Set(days.map(A.nameOf).filter(Boolean))].join(', ') || st.employee }, rates: extra.showMoney ? st.rates : null, version: v, generatedAt: Date.now(), logo: await A.logoForPdf() });
+  // Met een account zijn alle eigen werkdagen van die ene persoon: overal dezelfde naam (kop, dagregels en akkoordvak).
+  const me = window.CLOUD && window.CLOUD.me && String(window.CLOUD.me.name || '').trim();
+  const nameOf = me ? () => me : A.nameOf;
+  const doc = await window.PDF.periodReport({ jsPDF, autoTable }, { kind, title: label, ...extra, days, projectName: projName, clientsOf: A.dayClients, rowName: A.rowProjName, nameOf, settings: { ...st, employee: [...new Set(days.map(nameOf).filter(Boolean))].join(', ') || st.employee }, rates: extra.showMoney ? st.rates : null, version: v, generatedAt: Date.now(), logo: await A.logoForPdf() });
   const blob = doc.output('blob');
   const filename = `${label.replace(/[^\w\- ]+/g, '').replace(/\s+/g, '_')}_v${v}.pdf`;
   const localId = await S.putBlob(blob, filename);

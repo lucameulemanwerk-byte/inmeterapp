@@ -234,66 +234,101 @@
       for (const r of g.rows) { const e = m.get(r.code) || { code: r.code, dates: [], status: 'geupload' }; e.dates.push(d.date.slice(8) + '-' + d.date.slice(5, 7)); if (r.status === 'geupload') e.status = 'geupload'; m.set(r.code, e); }
     }
     if (opt.isUploaded) for (const m of per.values()) for (const e of m.values()) if (opt.isUploaded(e.code)) e.status = 'geupload';
-    const nDp = [...per.values()].reduce((a, m) => a + m.size, 0), nUp = [...per.values()].reduce((a, m) => a + [...m.values()].filter((e) => e.status === 'geupload').length, 0);
+    const nDp = [...per.values()].reduce((a, m) => a + m.size, 0);
+    // Uren: werkuren (excl. pauzes) + reisuren = totaal uren
+    const travelOf = (c) => c.travelTotal;
+    const totalOf = (c) => (c.netWork === null && travelOf(c) === null ? null : (c.netWork || 0) + (travelOf(c) || 0));
+    const sumTotal = (ds) => ds.reduce((a, d) => a + (totalOf(L.computeDay(d)) || 0), 0);
+    const allTotal = sumTotal(days);
+    // Statusbadge rechtsboven: Definitief als alle werkdagen zijn afgerond, anders Concept
+    const final = days.length > 0 && days.every((d) => d.status === 'afgerond');
+    {
+      const { doc } = ctx, bt = final ? 'DEFINITIEF' : 'CONCEPT';
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(9);
+      const bw = doc.getTextWidth(bt) + 10, bx = W - M - bw, by = 22;
+      if (final) { doc.setFillColor(22, 128, 61); doc.setDrawColor(22, 128, 61); } else { doc.setFillColor(255, 244, 214); doc.setDrawColor(...WARN); }
+      doc.setLineWidth(0.4); doc.roundedRect(bx, by, bw, 8, 1.6, 1.6, 'FD');
+      doc.setTextColor(...(final ? [255, 255, 255] : WARN)); doc.text(bt, bx + bw / 2, by + 5.4, { align: 'center' });
+    }
     tiles(ctx, [
       ['Werkdagen', String(agg.days)],
       ['Werkuren', L.fmtDur(agg.net) + ' u'],
-      ['Reistijd', L.fmtDur(agg.travel) + ' u'],
+      ['Reisuren', L.fmtDur(agg.travel) + ' u'],
+      ['Totaal uren', L.fmtDur(allTotal) + ' u'],
       ['Gereden kilometers', km(agg.km) + ' km'],
       ["DP's ingemeten", String(nDp)],
-      ['Geüpload', String(nUp)],
     ]);
 
     heading(ctx, 'Werkuren per dag');
+    { const { doc } = ctx; doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...GREY); doc.text('Werkuren zijn exclusief pauzes. Totaal uren = werkuren + reisuren.', M, ctx.y + 0.5); ctx.y += 3.5; }
     const T = (d, k) => (d.times && d.times[k]) || '-';
     const hasP = days.some((d) => L.computeDay(d).pausesRegistered);
     const multiName = !!opt.nameOf && new Set(days.map((d) => opt.nameOf(d)).filter(Boolean)).size > 1;
     const rowFor = (d) => {
       const c = L.computeDay(d);
-      const gs = L.dpGroups(d, rowName(d));
-      const dps = gs.length ? gs.map((g) => (gs.length > 1 && g.project ? g.project + ': ' : '') + g.rows.map((r) => r.code).join(', ')).join('\n') : '-';
+      const n = L.dpGroups(d, rowName(d)).reduce((a, g) => a + g.rows.length, 0);
       const who = multiName && opt.nameOf(d) ? '\n' + opt.nameOf(d) : '';
-      return [L.fmtDateShort(d.date) + '\n' + L.dayName(d.date).slice(0, 2), (opt.projectName(d) || '-') + who, dps, T(d, 'departHome'), T(d, 'arriveSite'), T(d, 'endWork'), T(d, 'arriveHome'),
-        ...(hasP ? [c.pausesRegistered ? L.fmtDur(c.pauses) : '-'] : []), c.netWork === null ? '-' : L.fmtDur(c.netWork), c.travelTotal === null || c.travelPartial ? '-' : L.fmtDur(c.travelTotal), c.km === null ? '-' : km(c.km)];
+      return [L.fmtDateShort(d.date) + '\n' + L.dayName(d.date).slice(0, 2), (opt.projectName(d) || '-') + who, n ? L.pl(n, 'DP', "DP's") : '-', T(d, 'departHome'), T(d, 'arriveSite'), T(d, 'endWork'), T(d, 'arriveHome'),
+        ...(hasP ? [c.pausesRegistered ? dur(c.pauses) : '-'] : []), c.netWork === null ? '-' : dur(c.netWork), travelOf(c) === null ? '-' : dur(travelOf(c)), totalOf(c) === null ? '-' : dur(totalOf(c)), c.km === null ? '-' : km(c.km)];
     };
+    const nCols = hasP ? 12 : 11;
     const body = [];
     if (opt.kind === 'week') {
       for (let i = 0; i < 7; i++) {
         const iso = L.addDays(opt.monday, i);
         const ds = days.filter((d) => d.date === iso);
-        if (!ds.length) { if (i < 5) body.push([L.fmtDateShort(iso) + '\n' + L.dayName(iso).slice(0, 2), { content: 'geen werkdag', colSpan: hasP ? 10 : 9, styles: { textColor: GREY, fontStyle: 'italic' } }]); continue; }
+        if (!ds.length) { if (i < 5) body.push([L.fmtDateShort(iso) + '\n' + L.dayName(iso).slice(0, 2), { content: 'geen werkdag', colSpan: nCols - 1, styles: { textColor: GREY, fontStyle: 'italic' } }]); continue; }
         ds.forEach((d) => body.push(rowFor(d)));
       }
     } else days.forEach((d) => body.push(rowFor(d)));
-    const R = { halign: 'right' };
+    const R = { halign: 'right' }, RB = { halign: 'right', fontStyle: 'bold' };
+    const iNet = hasP ? 8 : 7;
     table(ctx, {
-      head: [['Datum', (nProj > 1 ? 'Projecten' : 'Project') + (multiName ? ' / inmeter' : ''), "DP's", 'Vertrek', 'Aankomst', 'Einde', 'Thuis', ...(hasP ? ['Pauze'] : []), 'Werkuren', 'Reistijd', 'Gereden km']],
-      styles: { fontSize: 8, cellPadding: 1.6 },
-      columnStyles: Object.assign({ 0: { cellWidth: 19 }, 1: { cellWidth: 34 }, 2: { cellWidth: hasP ? 78 : 90, fontSize: 7.4 }, 3: R, 4: R, 5: R, 6: R, 7: R, 8: R, 9: R, 10: R }, { [hasP ? 8 : 7]: { halign: 'right', fontStyle: 'bold' } }),
+      head: [['Datum', (nProj > 1 ? 'Projecten' : 'Project') + (multiName ? ' / inmeter' : ''), "DP's", 'Vertrek', 'Aankomst', 'Einde', 'Thuis', ...(hasP ? ['Pauze'] : []), 'Werkuren', 'Reisuren', 'Totaal uren', 'Gereden km']],
+      styles: { fontSize: 8.2, cellPadding: 1.7 }, rowPageBreak: 'avoid', showHead: 'everyPage', showFoot: 'lastPage',
+      columnStyles: { 0: { cellWidth: 19 }, 2: { cellWidth: 18 }, 3: R, 4: R, 5: R, 6: R, 7: R, 8: R, 9: R, 10: R, 11: R, [iNet]: RB, [iNet + 2]: RB },
       body,
-      foot: [[{ content: 'Totaal', colSpan: 7 }, ...(hasP ? [{ content: L.fmtDur(agg.pauses), styles: R }] : []), { content: L.fmtDur(agg.net), styles: R }, { content: L.fmtDur(agg.travel), styles: R }, { content: km(agg.km), styles: R }]],
+      foot: [[{ content: 'Totaal', colSpan: 2 }, { content: L.pl(nDp, 'DP', "DP's") }, { content: '', colSpan: 4 }, ...(hasP ? [{ content: dur(agg.pauses), styles: R }] : []), { content: dur(agg.net), styles: R }, { content: dur(agg.travel), styles: R }, { content: dur(allTotal), styles: R }, { content: km(agg.km) + ' km', styles: R }]],
     });
     if (opt.kind === 'month') {
       const weeks = new Map();
       for (const d of days) { const k = L.isoWeek(d.date); const key = k.weekYear + '-' + String(k.week).padStart(2, '0'); if (!weeks.has(key)) weeks.set(key, { k, days: [] }); weeks.get(key).days.push(d); }
+      const wb = [...weeks.values()];
+      ensure(ctx, 26 + wb.length * 6.5);
       heading(ctx, 'Subtotalen per week');
       table(ctx, {
-        head: [['Week', 'Werkdagen', 'Werkuren', 'Reistijd', 'Gereden km', "DP's"]],
-        columnStyles: { 1: R, 2: R, 3: R, 4: R, 5: R },
-        body: [...weeks.values()].map(({ k, days: ds }) => { const a = L.aggregate(ds); return [`Week ${k.week} (${k.weekYear})`, String(a.days), L.fmtDur(a.net), L.fmtDur(a.travel), km(a.km), String(a.uniqueCodes)]; }),
+        head: [['Week', 'Werkdagen', 'Werkuren', 'Reisuren', 'Totaal uren', 'Gereden km', "DP's ingemeten"]],
+        rowPageBreak: 'avoid', showFoot: 'lastPage', styles: { fontSize: 8.6, cellPadding: 1.7 },
+        columnStyles: { 1: R, 2: R, 3: R, 4: RB, 5: R, 6: R },
+        body: wb.map(({ k, days: ds }) => { const a = L.aggregate(ds); return [`Week ${k.week} (${k.weekYear})`, String(a.days), dur(a.net), dur(a.travel), dur(sumTotal(ds)), km(a.km) + ' km', String(a.uniqueCodes)]; }),
       });
     }
     if (per.size) {
-      ensure(ctx, 45);
+      // Compact: vier DP's naast elkaar. Elk projectblok blijft heel; past het niet meer, dan begint het op een nieuwe pagina.
+      const COLS = 4, rowH = 5.2, headH = 7, usable = H - 22 - 28;
+      const blocks = [...per].map(([pn, m]) => { const list = [...m.values()].sort((a, b) => a.code.localeCompare(b.code)); return { pn, list, h: headH + Math.ceil(list.length / COLS) * rowH + 2 }; });
+      ensure(ctx, 12 + Math.min(blocks[0].h, usable - 12));
       heading(ctx, "Ingemeten DP's per project");
-      const pb = [];
-      for (const [pn, m] of per) {
-        const list = [...m.values()].sort((a, b) => a.code.localeCompare(b.code));
-        pb.push([{ content: `Project ${pn} · ${L.pl(list.length, 'DP', "DP's")}`, colSpan: 3, styles: { fontStyle: 'bold', fillColor: [227, 233, 241], textColor: NAVY } }]);
-        for (const e of list) pb.push([e.code, e.dates.join(', '), L.DP_STATUS_TXT[e.status]]);
+      for (const bl of blocks) {
+        if (ctx.y + bl.h > H - 22 && bl.h <= usable) { ctx.doc.addPage(); ctx.y = 28; }
+        const rows = [];
+        for (let i = 0; i < bl.list.length; i += COLS) {
+          const r = [];
+          for (let j = 0; j < COLS; j++) { const e = bl.list[i + j]; r.push(e ? e.code : '', e ? e.dates.join(', ') : ''); }
+          rows.push(r);
+        }
+        const cs = {}; for (let j = 0; j < COLS; j++) { cs[j * 2] = { fontStyle: 'bold', cellWidth: 42 }; cs[j * 2 + 1] = { textColor: GREY, cellWidth: (W - 2 * M) / COLS - 42 }; }
+        table(ctx, {
+          head: [[{ content: `${bl.pn} · ${L.pl(bl.list.length, 'DP', "DP's")} ingemeten`, colSpan: COLS * 2, styles: { halign: 'left', fillColor: [227, 233, 241], textColor: NAVY, fontStyle: 'bold', fontSize: 8.8 } }]],
+          theme: 'plain', styles: { fontSize: 7.8, cellPadding: { top: 1.1, bottom: 1.1, left: 1.6, right: 1.2 }, lineColor: LINE, lineWidth: { bottom: 0.15 } },
+          alternateRowStyles: {}, rowPageBreak: 'avoid', showHead: 'everyPage', columnStyles: cs, body: rows,
+        });
+        ctx.y -= 2;
       }
-      table(ctx, { head: [['DP-code', 'Datum', 'Status']], styles: { fontSize: 8.6 }, alternateRowStyles: {}, columnStyles: { 0: { fontStyle: 'bold', cellWidth: 70 }, 1: { cellWidth: 60 } }, body: pb,
-        foot: [[{ content: `Totaal ${L.pl(nDp, 'DP', "DP's")} · ${nUp} geüpload`, colSpan: 3 }]] });
+      ctx.y += 2;
+      ensure(ctx, 9);
+      { const { doc } = ctx; doc.setFillColor(227, 243, 249); doc.rect(M, ctx.y, W - 2 * M, 8, 'F'); doc.setTextColor(...NAVY); doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5);
+        doc.text(clean(`Totaal: ${L.pl(nDp, 'DP', "DP's")} ingemeten${per.size > 1 ? ' in ' + per.size + ' projecten' : ''}`), M + 2.5, ctx.y + 5.4); ctx.y += 11; }
     }
     // Factuurspecificatie
     if (opt.rates) {
@@ -309,6 +344,25 @@
           foot: [['Subtotaal excl. btw', '', '', { content: L.fmtMoney(b.subtotal), styles: R }], [`Btw ${String(b.vatPct).replace('.', ',')}%`, '', '', { content: L.fmtMoney(b.vat), styles: R }], ['Totaal incl. btw', '', '', { content: L.fmtMoney(b.total), styles: R }]],
         });
       }
+    }
+    // Akkoord
+    {
+      const { doc } = ctx, bh = 25, gap = 8, bw = (W - 2 * M - gap) / 2;
+      ensure(ctx, bh + 12);
+      heading(ctx, 'Akkoord');
+      const box = (x, t, name) => {
+        doc.setDrawColor(...LINE); doc.setLineWidth(0.3); doc.roundedRect(x, ctx.y, bw, bh, 1.6, 1.6, 'S');
+        doc.setTextColor(...NAVY); doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.text(clean(t), x + 4, ctx.y + 6);
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...GREY);
+        const lx = x + 4, half = (bw - 12) / 2;
+        doc.text('Naam', lx, ctx.y + 13); doc.setTextColor(20, 28, 40); if (name) doc.text(clean(name), lx + 14, ctx.y + 13); doc.setTextColor(...GREY);
+        doc.line(lx + 13, ctx.y + 14, x + bw - 4, ctx.y + 14);
+        doc.text('Handtekening', lx, ctx.y + 21); doc.line(lx + 21, ctx.y + 22, lx + half + 6, ctx.y + 22);
+        doc.text('Datum', lx + half + 10, ctx.y + 21); doc.line(lx + half + 20, ctx.y + 22, x + bw - 4, ctx.y + 22);
+      };
+      box(M, 'Inmeter', s.employee || '');
+      box(M + bw + gap, 'Aannemer / opdrachtgever', '');
+      ctx.y += bh + 6;
     }
     decorate(ctx);
     return ctx.doc;

@@ -109,7 +109,7 @@
     const workGross = diff(t.arriveSite, t.endWork);
     const onSite = diff(t.arriveSite, t.departSite);
     const afterWork = diff(t.endWork, t.departSite);
-    const travelBack = diff(t.departSite, t.arriveHome);
+    const travelBack = diff(t.departSite || t.endWork, t.arriveHome);
     const presence = diff(t.departHome, t.arriveHome);
     const p = pauseTotal(w.pauses);
     const pausesRegistered = p.count > 0;
