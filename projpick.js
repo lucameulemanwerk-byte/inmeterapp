@@ -1,5 +1,5 @@
 /* Projectkeuze: één, meerdere of alle projecten tegelijk.
-   - Eén keuze geldt voor Weekstaat, Maandrapport en Archief (bewaard op dit toestel).
+   - Eén keuze geldt voor Weekrapport, Maandrapport en Archief (bewaard op dit toestel).
    - Leeg = alle projecten.
    - Werkdagen met meerdere projecten tellen mee als er minstens één gekozen project op staat;
      de DP's van niet-gekozen projecten vallen dan weg, zodat totalen en lijsten kloppen en niets dubbel telt. */

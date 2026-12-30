@@ -8,7 +8,7 @@ const { $, $$, esc, VIEWS } = A;
 const TOPICS = [
   ['start', 'Aan de slag', 'a', `
     <p>De app heeft twee soorten gebruikers:</p>
-    <ul><li><b>Inmeter</b>: registreert het werk. Maakt foto's, checkt in en uit, scant DP's en maakt weekstaten.</li>
+    <ul><li><b>Inmeter</b>: registreert het werk. Maakt foto's, checkt in en uit, scant DP's en maakt weekrapporten.</li>
     <li><b>Meekijker</b>: bijvoorbeeld de aannemer of planner. Ziet live alles van het team, maar kan niets wijzigen.</li></ul>
     <h4>Eerste keer</h4>
     <ol><li>Open de app en kies <b>Ik ben inmeter</b> of <b>Ik kijk mee</b>.</li>
@@ -57,9 +57,9 @@ const TOPICS = [
     <li><b>Foto's</b>: per soort, met de GPS-camera of uit je galerij.</li>
     <li><b>Werkverslag</b>: kies het standaardverslag en pas het aan.</li>
     <li><b>PDF-dagrapport</b>: maakt een PDF. Elke nieuwe versie wordt apart bewaard; oude versies blijven staan tot je ze zelf verwijdert.</li></ul>`],
-  ['week', 'Weekstaat en PDF', 'i', `
-    <ol><li>Tab <b>Week</b>. Kies de week.</li><li>Controleer de dagen, uren, km en DP's.</li><li>Tik op <b>Weekstaat maken</b> voor de PDF, of exporteer naar Excel.</li></ol>
-    <p>Tarieven (uur, reistijd, km, per DP) vul je in bij Instellingen. Alleen ingevulde tarieven komen op de weekstaat.</p>`],
+  ['week', 'Weekrapport en PDF', 'i', `
+    <ol><li>Tab <b>Week</b>. Kies de week.</li><li>Controleer de dagen, uren, km en DP's.</li><li>Tik op <b>Weekrapport maken</b> voor de PDF, of exporteer naar Excel.</li></ol>
+    <p>Tarieven (uur, reistijd, km, per DP) vul je in bij Instellingen. Alleen ingevulde tarieven komen op het weekrapport.</p>`],
   ['team', 'Team, teamcode en goedkeuren', 'a', `
     <h4>Elk bedrijf een eigen team</h4>
     <ol><li>De eerste van je bedrijf kiest bij het aanmelden <b>Nieuw team starten</b> en wordt beheerder.</li>

@@ -423,7 +423,7 @@ VIEWS.dashboard = {
     const live = (!STANDALONE || !!(window.CLOUD && window.CLOUD.uid)) && st.liveShare !== false;
 
     const side = [
-      (alerts.length || needWeek) ? `<section class="dsec"><h2>Aandacht</h2>${needWeek ? `<a class="li" href="#week" data-prevweek="${pk.week}-${pk.weekYear}"><span class="grow">Weekstaat week ${pk.week} maken</span>${ic('right')}</a>` : ''}${alerts.slice(0, 4).map(({ w, a }) => `<a class="li" href="#dag-${esc(w.id)}"><span class="num mut" style="width:46px">${esc(L.fmtDateShort(w.date).slice(0, 5))}</span><span class="grow">${esc(a.text)}</span></a>`).join('')}</section>` : '',
+      (alerts.length || needWeek) ? `<section class="dsec"><h2>Aandacht</h2>${needWeek ? `<a class="li" href="#week" data-prevweek="${pk.week}-${pk.weekYear}"><span class="grow">Weekrapport week ${pk.week} maken</span>${ic('right')}</a>` : ''}${alerts.slice(0, 4).map(({ w, a }) => `<a class="li" href="#dag-${esc(w.id)}"><span class="num mut" style="width:46px">${esc(L.fmtDateShort(w.date).slice(0, 5))}</span><span class="grow">${esc(a.text)}</span></a>`).join('')}</section>` : '',
       waiting.length ? `<section class="dsec"><h2>Nog uploaden <span class="mut">${waiting.length}</span></h2>${waiting.slice(0, 8).map((c) => `<button class="li" data-dpc="${esc(c.code)}"><span class="dot oranje"></span><span class="grow code">${esc(c.code)}</span><span class="mut small">${esc((c.projectId && (S.get('projects', c.projectId) || {}).name) || '')}</span></button>`).join('')}</section>` : '',
       prog.length ? `<section class="dsec"><h2>DP-voortgang <a class="more" href="#kaart">DP-kaart</a></h2>${prog.map(({ p, o }) => `<button class="li prog" data-kp="${esc(p.id)}"><span class="grow"><b>${esc(p.name)}</b><span class="pbar"><span class="groen" style="width:${o.groen / o.total * 100}%"></span><span class="oranje" style="width:${o.oranje / o.total * 100}%"></span><span class="rood" style="width:${o.rood / o.total * 100}%"></span></span></span><span class="num small">${o.groen}/${o.total}</span></button>`).join('')}</section>` : '',
     ].filter(Boolean).join('');
@@ -435,7 +435,7 @@ VIEWS.dashboard = {
       <div class="dgrid${side ? '' : ' one'}"><div>
         <section class="today">${todayHtml}</section>
         <nav class="minor"><button data-qdp>${ic('plus')} DP's</button><button data-qproj>${ic('plus')} Project</button><a href="#archief">${ic('archive')} Archief</a></nav>
-        <section class="dsec"><h2>Week ${k.week} <span class="mut">${esc(L.fmtDateShort(mon).slice(0, 5))} – ${esc(L.fmtDateShort(L.addDays(mon, 6)).slice(0, 5))}</span><a class="more" href="#week">Weekstaat</a></h2>
+        <section class="dsec"><h2>Week ${k.week} <span class="mut">${esc(L.fmtDateShort(mon).slice(0, 5))} – ${esc(L.fmtDateShort(L.addDays(mon, 6)).slice(0, 5))}</span><a class="more" href="#week">Weekrapport</a></h2>
           <div class="stats">${stat('Werkuren', L.fmtDur(aW.net), !aW.net, aW.days ? nWord(aW.days, 'werkdag', 'werkdagen') : '')}${stat('Reisuren', L.fmtDur(aW.travel), !aW.travel)}${stat('Gereden km', kmS(aW.km), !aW.km)}${stat("DP's", String(aW.uniqueCodes), !aW.uniqueCodes)}</div>
           <div class="week">${rows}</div></section>
       </div><div>${side || ''}</div></div></div>`;
@@ -467,7 +467,7 @@ function showHelp() {
     <ol class="help"><li><b>Op locatie:</b> tik op de gele camera en kies <b>Incheck</b>. De werkdag start, met tijd en locatie.</li>
     <li><b>Bij elke DP:</b> camera, <b>DP-foto</b>, tik op de DP. Hij wordt groen (geüpload) en krijgt de locatie.</li>
     <li><b>Klaar:</b> camera, <b>Uitcheck</b>. Je eindtijd staat erin.</li>
-    <li><b>Einde week:</b> Week, weekstaat maken. Klaar als PDF.</li></ol>
+    <li><b>Einde week:</b> Week, weekrapport maken. Klaar als PDF.</li></ol>
     <h3 class="help-h">Als meekijker</h3>
     <ol class="help"><li><b>Overzicht:</b> wie is waar, in- en uitchecktijden, DP's en foto's van vandaag.</li>
     <li><b>Projecten:</b> per project elke DP met status, wie hem deed en de foto's.</li>

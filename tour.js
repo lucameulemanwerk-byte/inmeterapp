@@ -10,7 +10,7 @@
     { s: ['#tabbar .plus', '.dash .camb'], t: 'De camera', x: 'Hier begint alles. Maak een foto en kies wat het is: <b>Incheck</b>, <b>DP-foto</b>, <b>Werkfoto</b> of <b>Uitcheck</b>. Tijd en GPS-locatie komen er vanzelf bij.' },
     { s: ['.dash .steps', '.dash .td-empty', '.dash .td-act'], t: 'Je dag in één oogopslag', x: 'Na de incheck zie je hier je tijden: aankomst, einde werk en vertrek. De app laat ook zien wat de volgende stap is.' },
     { s: ['#tabbar a[data-v="kaart"]', '#side a[data-v="kaart"]'], t: 'DP-kaart', x: 'Al je DP\'s per project. <b>Rood</b> is open, <b>groen</b> is geüpload. Een DP-foto maakt een DP meteen groen.' },
-    { s: ['#tabbar a[data-v="week"]', '#side a[data-v="week"]'], t: 'Weekstaat', x: 'Aan het eind van de week maak je hier met één tik de weekstaat, als PDF of Excel, voor de aannemer of je factuur.' },
+    { s: ['#tabbar a[data-v="week"]', '#side a[data-v="week"]'], t: 'Weekrapport', x: 'Aan het eind van de week maak je hier met één tik het weekrapport, als PDF of Excel, voor de aannemer of je factuur.' },
     { s: ['#tabbar a[data-v="live"]', '#side a[data-v="live"]'], t: 'Team', dyn: true, x: 'Hier zie je live wat het team doet, en het team ziet jouw incheck, DP\'s en foto\'s.' },
     { opt: 1, s: ['.chat-hd', '#side .chat-link'], t: 'Chat', x: 'Een vraag aan de planner of een collega? Stuur hier een bericht of foto. Teamchat of privé, zonder WhatsApp.' },
     { s: ['#sync'], t: 'Opgeslagen en verstuurd', x: 'Hier zie je of alles verstuurd is. Zonder bereik bewaart de app alles en stuurt het later vanzelf door.' },
@@ -94,7 +94,7 @@
   const HINTS = {
     dag: [{ s: ['#gps-T', '[data-snap]'], t: 'Foto met GPS', x: 'Tik hier op locatie. Tijd, adres en een kaartje komen vanzelf op de foto.' }],
     kaart: [{ s: ['#k-bulk'], t: "DP's klaarzetten", x: "Plak of typ hier je DP-codes. Ze staan dan rood klaar en worden groen zodra je een DP-foto maakt." }],
-    week: [{ s: ['#wk-pdf'], t: 'Weekstaat maken', x: 'Eén tik: de weekstaat als PDF, klaar voor de aannemer. Met de pijltjes kies je een andere week.' }],
+    week: [{ s: ['#wk-pdf'], t: 'Weekrapport maken', x: 'Eén tik: het weekrapport als PDF, klaar voor de aannemer. Met de pijltjes kies je een andere week.' }],
     maand: [{ s: ['#mo-pdf'], t: 'Maandrapport', x: 'Alle werkdagen van de maand in één PDF, met subtotalen per week.' }],
     projecten: [{ s: ['#pj-new'], t: 'Nieuw project', x: 'Maak een project en vul de <b>aannemer / opdrachtgever</b> in. Die komt dan vanzelf in de PDF.' }],
     chat: [{ s: ['#c-convs .cv', '#c-convs'], t: 'Kies een gesprek', x: '<b>Hele team</b> leest iedereen mee. Tik op een naam voor een privégesprek.' }],

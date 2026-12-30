@@ -197,7 +197,7 @@
     if (col) ctx.y += cellH;
   }
 
-  /* ---------- Weekstaat / maandrapport (liggend, bruikbaar als factuurbijlage) ---------- */
+  /* ---------- Weekrapport / maandrapport (liggend, bruikbaar als factuurbijlage) ---------- */
   async function periodReport(deps, opt) {
     const { jsPDF, autoTable } = deps;
     const s = opt.settings || {}, pr = opt.project || null;
@@ -294,26 +294,28 @@
       });
     }
     if (per.size) {
-      // Per project één regel per dag: datum, de DP's van die dag, aantal. Elk projectblok blijft heel; past het niet meer, dan begint het op een nieuwe pagina.
-      const usable = H - 22 - 28, codeW = W - 2 * M - 30 - 22;
+      // Per dag één blok: de datum, daaronder elk project van die dag met zijn DP's. Een dagblok wordt nooit over twee pagina's verdeeld.
+      const usable = H - 22 - 28, nameW = 52, cntW = 22, codeW = W - 2 * M - nameW - cntW;
       ctx.doc.setFont('helvetica', 'normal'); ctx.doc.setFontSize(8.4);
-      const blocks = [...per].map(([pn, m]) => {
-        const byDay = new Map();
-        for (const e of m.values()) for (const iso of new Set(e.isos || [])) { if (!byDay.has(iso)) byDay.set(iso, []); byDay.get(iso).push(e.code); }
-        const rows = [...byDay].sort((x, y) => x[0].localeCompare(y[0])).map(([iso, cs]) => [`${L.dayName(iso).slice(0, 2)} ${L.fmtDateShort(iso)}`, cs.sort().join('    '), L.pl(cs.length, 'DP', "DP's")]);
-        const lines = rows.reduce((a, r) => a + ctx.doc.splitTextToSize(r[1], codeW - 3).length, 0);
-        return { pn, n: m.size, rows, h: 7 + rows.length * 3 + lines * 4.2 + 3 };
-      });
-      ensure(ctx, 12 + Math.min(blocks[0].h, usable - 12));
-      heading(ctx, "Ingemeten DP's per project");
+      const blocks = days.map((d) => {
+        const rows = L.dpGroups(d, rowName(d)).filter((g) => g.rows.length).map((g) => { const cs = [...new Set(g.rows.map((r) => r.code))].sort(); return [g.project || 'Zonder project', cs.join('    '), L.pl(cs.length, 'DP', "DP's")]; });
+        const n = rows.reduce((a, r) => a + Number(r[2].split(' ')[0]), 0);
+        const lines = rows.reduce((a, r) => a + Math.max(ctx.doc.splitTextToSize(r[1], codeW - 4).length, ctx.doc.splitTextToSize(r[0], nameW - 4).length), 0);
+        return { d, n, rows, h: 7 + rows.length * 3 + lines * 4.2 + 3 };
+      }).filter((bl) => bl.rows.length);
+      if (blocks.length) {
+        ensure(ctx, 12 + Math.min(blocks[0].h, usable - 12));
+        heading(ctx, "Ingemeten DP's per dag");
+      }
       for (const bl of blocks) {
         if (ctx.y + bl.h > H - 22 && bl.h <= usable) { ctx.doc.addPage(); ctx.y = 28; }
+        const dn = L.dayName(bl.d.date);
         table(ctx, {
-          head: [[{ content: bl.pn, colSpan: 2, styles: { halign: 'left' } }, { content: L.pl(bl.n, 'DP', "DP's"), styles: { halign: 'right' } }]],
+          head: [[{ content: `${dn.charAt(0).toUpperCase() + dn.slice(1)} ${L.fmtDateShort(bl.d.date)}`, colSpan: 2, styles: { halign: 'left' } }, { content: L.pl(bl.n, 'DP', "DP's"), styles: { halign: 'right' } }]],
           headStyles: { fillColor: [227, 233, 241], textColor: NAVY, fontStyle: 'bold', fontSize: 9 },
           theme: 'plain', styles: { fontSize: 8.4, cellPadding: { top: 1.5, bottom: 1.5, left: 2, right: 2 }, lineColor: LINE, lineWidth: { bottom: 0.15 }, valign: 'top' },
           alternateRowStyles: {}, rowPageBreak: 'avoid', showHead: 'everyPage',
-          columnStyles: { 0: { cellWidth: 30, textColor: GREY }, 1: { cellWidth: codeW, fontStyle: 'bold' }, 2: { cellWidth: 22, halign: 'right', textColor: GREY } }, body: bl.rows,
+          columnStyles: { 0: { cellWidth: nameW, fontStyle: 'bold', textColor: NAVY }, 1: { cellWidth: codeW }, 2: { cellWidth: cntW, halign: 'right', textColor: GREY } }, body: bl.rows,
         });
         ctx.y -= 1;
       }

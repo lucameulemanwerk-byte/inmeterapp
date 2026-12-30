@@ -1,4 +1,4 @@
-/* Weekstaat, maand, archief, projecten & DP-beheer, instellingen, exports */
+/* Weekrapport, maand, archief, projecten & DP-beheer, instellingen, exports */
 {
 'use strict';
 const A = window.APP;
@@ -27,7 +27,7 @@ async function exportExcel(days, filename, rates) {
   if (b.lines.length) { sum.push(['Specificatie (excl. btw)', 'Aantal', 'Tarief', 'Bedrag']); for (const l of b.lines) sum.push([l.label, Math.round(l.qty * 100) / 100, l.rate, l.amount]); sum.push(['Subtotaal', '', '', b.subtotal], [`Btw ${b.vatPct}%`, '', '', b.vat], ['Totaal', '', '', b.total]); }
   const wb = X.utils.book_new();
   const s1 = X.utils.json_to_sheet(rows.length ? rows : [{ Melding: 'Geen werkdagen' }]); s1['!cols'] = Object.keys(rows[0] || { a: 1 }).map((k) => ({ wch: Math.max(9, Math.min(26, k.length + 3)) }));
-  X.utils.book_append_sheet(wb, s1, 'Weekstaat');
+  X.utils.book_append_sheet(wb, s1, 'Weekrapport');
   X.utils.book_append_sheet(wb, X.utils.json_to_sheet(tp.length ? tp : [{ Melding: "Geen DP's" }]), "DP's");
   X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(sum), 'Samenvatting');
   return saveFile(filename, new Blob([X.write(wb, { type: 'array', bookType: 'xlsx' })]));
@@ -87,9 +87,9 @@ document.addEventListener('click', async (e) => {
 A.exportExcel = exportExcel;
 
 /* =====================================================================
-   WEEKSTAAT
+   WEEKRAPPORT
    ===================================================================== */
-const tabs = (on) => `<div class="row" style="margin-bottom:12px"><a class="btn sm${on === 'week' ? ' pri' : ''}" href="#week">${ic('week')} Weekstaat</a><a class="btn sm${on === 'maand' ? ' pri' : ''}" href="#maand">${ic('cal')} Maandrapport</a></div>`;
+const tabs = (on) => `<div class="row" style="margin-bottom:12px"><a class="btn sm${on === 'week' ? ' pri' : ''}" href="#week">${ic('week')} Weekrapport</a><a class="btn sm${on === 'maand' ? ' pri' : ''}" href="#maand">${ic('cal')} Maandrapport</a></div>`;
 function dayRows(list) {
   return list.map((w) => {
     const c = L.computeDay(w), t = w.times || {};
@@ -135,15 +135,15 @@ VIEWS.week = {
     const p = selIds.length === 1 ? S.get('projects', selIds[0]) : null, selLab = selIds.length ? PROJPICK.label(selIds) : '';
     const key = `week-${weekYear}-${String(week).padStart(2, '0')}`;
     const groups = dpByProject(list);
-    el.innerHTML = pagehead('Weekstaat', `Overzicht voor de aannemer en bijlage bij je factuur · ${esc(L.fmtDateShort(mon))} t/m ${esc(L.fmtDateShort(sun))}`,
-      `<button class="btn sm" id="wk-xls"${list.length ? '' : ' disabled'}>${ic('xls')} Excel</button><button class="btn sm pri" id="wk-pdf"${list.length ? '' : ' disabled'}>${ic('pdf')} Weekstaat PDF</button>`) + tabs('week') +
+    el.innerHTML = pagehead('Weekrapport', `Overzicht voor de aannemer en bijlage bij je factuur · ${esc(L.fmtDateShort(mon))} t/m ${esc(L.fmtDateShort(sun))}`,
+      `<button class="btn sm" id="wk-xls"${list.length ? '' : ' disabled'}>${ic('xls')} Excel</button><button class="btn sm pri" id="wk-pdf"${list.length ? '' : ' disabled'}>${ic('pdf')} Weekrapport PDF</button>`) + tabs('week') +
       `<div class="panel" style="margin-bottom:12px"><div class="pb row"><div class="pager"><button class="btn ic" id="wk-prev" aria-label="Vorige week">${ic('left')}</button><b>Week ${week} · ${weekYear}</b><button class="btn ic" id="wk-next" aria-label="Volgende week">${ic('right')}</button></div><button class="btn sm" id="wk-now">Deze week</button>${PROJPICK.html('wk-pp')}<span class="grow"></span>
         <label class="chk"><input type="checkbox" id="wk-money"${this.money ? ' checked' : ''}> Bedragen op PDF</label></div></div>
       <div class="kpis">${kpi('Werkdagen', String(a.days), '', `${a.completed} afgerond`, true)}${kpi('Werkuren', L.fmtDur(a.net), 'u', 'excl. pauzes')}${kpi('Reisuren', L.fmtDur(a.travel), 'u', '&nbsp;')}${kpi('Totaal uren', L.fmtDur(a.net + a.travel), 'u', 'werk + reizen')}${kpi('Gereden kilometers', kmS(a.km), 'km', '&nbsp;')}${kpi("DP's ingemeten", String(a.uniqueCodes), '', groups.length ? `${L.pl(groups.length, 'project', 'projecten')}` : '&nbsp;')}${b.lines.length ? kpi('Totaal excl. btw', L.fmtMoney(b.subtotal), '', 'eigen tarieven') : ''}</div>
       <div class="panel" style="margin-bottom:12px"><div class="ph"><h2>Dagregistratie${selLab ? ' · ' + esc(selLab) : ''}</h2></div><div class="pb flush scroll"><table class="t stk">${WTH}<tbody>${dayRows(list) || '<tr><td colspan="12"><div class="empty">Geen werkdagen in deze week.</div></td></tr>'}</tbody>${list.length ? wfoot(a, `Totaal week ${week}`) : ''}</table></div></div>
       <div class="cols c2"><div class="panel"><div class="ph"><h2>Ingemeten DP's per project</h2><a class="btn sm" href="#kaart">DP-kaart</a></div><div class="pb flush scroll">${dpTable(list)}</div></div>
       <div class="stack"><div class="panel"><div class="ph"><h2>Factuurspecificatie</h2><a class="btn sm" href="#instellingen">Tarieven</a></div><div class="pb flush">${specHtml(b)}</div></div>
-      <div class="panel"><div class="ph"><h2>Gemaakte weekstaten</h2></div><div class="pb flush">${versionsHtml(key)}</div></div></div></div>`;
+      <div class="panel"><div class="ph"><h2>Gemaakte weekrapporten</h2></div><div class="pb flush">${versionsHtml(key)}</div></div></div></div>`;
     renderSync();
     const go = (n) => { let w = week + n, y = weekYear; if (w < 1) { y--; w = L.weeksInYear(y); } else if (w > L.weeksInYear(y)) { y++; w = 1; } this.sel = { week: w, weekYear: y }; this.refresh(); };
     $('#wk-prev').addEventListener('click', () => go(-1)); $('#wk-next').addEventListener('click', () => go(1));
@@ -151,8 +151,8 @@ VIEWS.week = {
     $('#wk-money').addEventListener('change', (e) => { this.money = e.target.checked; });
     PROJPICK.bind(el, 'wk-pp', () => this.refresh());
     $$('tr.click', el).forEach((tr) => tr.addEventListener('click', () => { location.hash = 'dag-' + tr.dataset.id; }));
-    $('#wk-pdf').addEventListener('click', async (e) => { const bt = e.currentTarget; bt.disabled = true; try { await periodPdf('week', key, `Weekstaat week ${week} ${weekYear}${p ? ' ' + p.name : ''}`, list, { subtitle: `${L.fmtDateShort(mon)} t/m ${L.fmtDateShort(sun)}`, headerRight: `Weekstaat · week ${week} ${weekYear}`, monday: mon, showMoney: this.money, ...(p ? { project: p } : {}) }); } catch (err) { toast('PDF mislukt: ' + err.message, true); } bt.disabled = false; });
-    $('#wk-xls').addEventListener('click', () => exportExcel(list, `Weekstaat_${weekYear}-W${String(week).padStart(2, '0')}${p ? '_' + p.name.replace(/\W+/g, '') : ''}.xlsx`).catch((err) => toast(err.message, true)));
+    $('#wk-pdf').addEventListener('click', async (e) => { const bt = e.currentTarget; bt.disabled = true; try { await periodPdf('week', key, `Weekrapport week ${week} ${weekYear}${p ? ' ' + p.name : ''}`, list, { subtitle: `${L.fmtDateShort(mon)} t/m ${L.fmtDateShort(sun)}`, headerRight: `Weekrapport · week ${week} ${weekYear}`, monday: mon, showMoney: this.money, ...(p ? { project: p } : {}) }); } catch (err) { toast('PDF mislukt: ' + err.message, true); } bt.disabled = false; });
+    $('#wk-xls').addEventListener('click', () => exportExcel(list, `Weekrapport_${weekYear}-W${String(week).padStart(2, '0')}${p ? '_' + p.name.replace(/\W+/g, '') : ''}.xlsx`).catch((err) => toast(err.message, true)));
   },
 };
 
@@ -174,7 +174,7 @@ VIEWS.maand = {
     el.innerHTML = pagehead('Maandrapport', 'Automatisch samengesteld uit alle werkdagen van de maand', `<button class="btn sm" id="mo-xls"${list.length ? '' : ' disabled'}>${ic('xls')} Excel</button><button class="btn sm pri" id="mo-pdf"${list.length ? '' : ' disabled'}>${ic('pdf')} Maandrapport PDF</button>`) + tabs('maand') +
       `<div class="panel" style="margin-bottom:12px"><div class="pb row"><div class="pager"><button class="btn ic" id="mo-prev" aria-label="Vorige maand">${ic('left')}</button><b>${esc(L.monthName(m).replace(/^./, (c) => c.toUpperCase()))} ${y}</b><button class="btn ic" id="mo-next" aria-label="Volgende maand">${ic('right')}</button></div>${PROJPICK.html('mo-pp')}<span class="grow"></span><label class="chk"><input type="checkbox" id="mo-money"${this.money ? ' checked' : ''}> Bedragen op PDF</label></div></div>
       <div class="kpis">${kpi('Werkdagen', String(a.days), '', `${a.completed} afgerond`, true)}${kpi('Werkuren', L.fmtDur(a.net), 'u', 'excl. pauzes')}${kpi('Reisuren', L.fmtDur(a.travel), 'u', '&nbsp;')}${kpi('Totaal uren', L.fmtDur(a.net + a.travel), 'u', 'werk + reizen')}${kpi('Gereden kilometers', kmS(a.km), 'km', '&nbsp;')}${kpi("DP's ingemeten", String(a.uniqueCodes), '', '&nbsp;')}${b.lines.length ? kpi('Totaal excl. btw', L.fmtMoney(b.subtotal), '', '&nbsp;') : ''}</div>
-      <div class="panel" style="margin-bottom:12px"><div class="ph"><h2>Per week</h2></div><div class="pb flush scroll"><table class="t"><thead><tr><th>Week</th><th class="n">Dagen</th><th class="n">Werkuren</th><th class="n">Reisuren</th><th class="n">Km</th><th class="n">DP's</th><th></th></tr></thead><tbody>${[...weeks.values()].map(({ k, d }) => { const c = L.aggregate(d); return `<tr><td class="b">Week ${k.week}</td><td class="n">${c.days}</td><td class="n">${L.fmtDur(c.net)}</td><td class="n">${L.fmtDur(c.travel)}</td><td class="n">${kmS(c.km)}</td><td class="n">${c.uniqueCodes}</td><td><button class="btn sm" data-wk="${k.week}-${k.weekYear}">Weekstaat</button></td></tr>`; }).join('') || '<tr><td colspan="7"><div class="empty">Geen werkdagen.</div></td></tr>'}</tbody></table></div></div>
+      <div class="panel" style="margin-bottom:12px"><div class="ph"><h2>Per week</h2></div><div class="pb flush scroll"><table class="t"><thead><tr><th>Week</th><th class="n">Dagen</th><th class="n">Werkuren</th><th class="n">Reisuren</th><th class="n">Km</th><th class="n">DP's</th><th></th></tr></thead><tbody>${[...weeks.values()].map(({ k, d }) => { const c = L.aggregate(d); return `<tr><td class="b">Week ${k.week}</td><td class="n">${c.days}</td><td class="n">${L.fmtDur(c.net)}</td><td class="n">${L.fmtDur(c.travel)}</td><td class="n">${kmS(c.km)}</td><td class="n">${c.uniqueCodes}</td><td><button class="btn sm" data-wk="${k.week}-${k.weekYear}">Weekrapport</button></td></tr>`; }).join('') || '<tr><td colspan="7"><div class="empty">Geen werkdagen.</div></td></tr>'}</tbody></table></div></div>
       <div class="panel" style="margin-bottom:12px"><div class="ph"><h2>Werkdagen</h2></div><div class="pb flush scroll"><table class="t stk">${WTH}<tbody>${dayRows(list)}</tbody>${list.length ? wfoot(a, 'Totaal maand') : ''}</table></div></div>
       <div class="panel" style="margin-bottom:12px"><div class="ph"><h2>Ingemeten DP's per project</h2></div><div class="pb flush scroll">${dpTable(list)}</div></div>
       <div class="cols c2"><div class="panel"><div class="ph"><h2>Factuurspecificatie</h2></div><div class="pb flush">${specHtml(b)}</div></div><div class="panel"><div class="ph"><h2>Gemaakte maandrapporten</h2></div><div class="pb flush">${versionsHtml(key)}</div></div></div>`;
@@ -471,7 +471,7 @@ function bindAccountActions(el) {
   $$('[data-priv]', el).forEach((b) => b.addEventListener('click', () => C.showPrivacy()));
   $$('[data-delme]', el).forEach((b) => b.addEventListener('click', async () => {
     if (!navigator.onLine) { toast('Hiervoor is internet nodig', true); return; }
-    if (!(await confirmBox('Account verwijderen?', 'Je account, je werkdagen, je foto\'s en je instellingen worden definitief verwijderd. Projecten en DP\'s van het team blijven staan. Maak eerst een back-up of weekstaat als je die wilt bewaren.', 'Verder', true))) return;
+    if (!(await confirmBox('Account verwijderen?', 'Je account, je werkdagen, je foto\'s en je instellingen worden definitief verwijderd. Projecten en DP\'s van het team blijven staan. Maak eerst een back-up of weekrapport als je die wilt bewaren.', 'Verder', true))) return;
     if (!(await confirmBox('Echt verwijderen?', 'Dit kan niet ongedaan worden gemaakt.', 'Definitief verwijderen', true))) return;
     const ids = []; for (const w of S.list('workdays')) for (const f of ['photos', 'reports', 'versions']) for (const it of w[f] || []) { ids.push(it.assetId, it.thumbId); }
     for (const p of S.list('periods')) for (const it of p.versions || []) ids.push(it.assetId);
@@ -554,7 +554,7 @@ VIEWS.instellingen = {
         <label class="chk"><input type="checkbox" data-stamp="hq"${st.hq ? ' checked' : ''}> Hoge kwaliteit (scherper, grotere bestanden)</label>`, 'Wat er onderaan elke foto van de camera komt te staan. Tijd en coördinaten staan er altijd op.')]);
     secs.push(['bedrijf', 'Bedrijf', P('Jouw bedrijf', `<div class="fg">${f('s-comp', 'Bedrijfsnaam', s.company, 'bijv. Lucas Inmeetservice')}<div><label>Namen (inmeters)</label><div class="row"><span class="small"><b>${esc(s.employee || 'geen actieve naam')}</b>${A.names().length > 1 ? ` <span class="mut">· ${A.names().length} namen opgeslagen</span>` : ''}</span><button class="btn sm" id="s-names">${ic('user')} Namen beheren</button></div></div>${f('s-addr', 'Adres', s.address)}${f('s-kvk', 'KvK-nummer', s.kvk)}${f('s-btw', 'Btw-nummer', s.vatNo)}${f('s-cl', 'Standaard aannemer / opdrachtgever', s.client, 'bijv. hoofdaannemer')}
         <div><label>Logo op PDF's</label><div class="row"><span class="tiny mut">${s.logo ? 'Ingesteld' : 'Geen logo'}</span><label class="btn sm upl">Kiezen<input type="file" accept="image/png,image/jpeg" id="s-logo-in"></label>${s.logo ? '<button class="btn sm danger" id="s-logo-del">Verwijderen</button>' : ''}</div></div></div>`) +
-      P('Tarieven (excl. btw)', `<div class="fg">${f('r-hour', 'Uurtarief werkuren (€)', money(r.hourRate), '0,00', 'decimal')}${f('r-travel', 'Tarief reisuren (€)', money(r.travelRate), 'leeg = niet factureren', 'decimal')}${f('r-km', 'Kilometertarief (€/km)', money(r.kmRate), '0,23', 'decimal')}${f('r-dp', "Per ingemeten DP (€)", money(r.perDp), 'leeg = niet', 'decimal')}${f('r-vat', 'Btw %', r.vat === undefined ? '21' : money(r.vat), '21', 'decimal')}</div>`, 'Alleen ingevulde tarieven verschijnen in de factuurspecificatie van de weekstaat. Uren worden exact op de minuut berekend.') +
+      P('Tarieven (excl. btw)', `<div class="fg">${f('r-hour', 'Uurtarief werkuren (€)', money(r.hourRate), '0,00', 'decimal')}${f('r-travel', 'Tarief reisuren (€)', money(r.travelRate), 'leeg = niet factureren', 'decimal')}${f('r-km', 'Kilometertarief (€/km)', money(r.kmRate), '0,23', 'decimal')}${f('r-dp', "Per ingemeten DP (€)", money(r.perDp), 'leeg = niet', 'decimal')}${f('r-vat', 'Btw %', r.vat === undefined ? '21' : money(r.vat), '21', 'decimal')}</div>`, 'Alleen ingevulde tarieven verschijnen in de factuurspecificatie van het weekrapport. Uren worden exact op de minuut berekend.') +
       '<div class="row" style="justify-content:flex-end"><button class="btn pri" id="s-save">Bedrijf en tarieven opslaan</button></div>']);
     secs.push(['weergave', 'Weergave', P('Weergave', `<div><label>Thema</label><div class="seg" id="s-theme">${[['auto', 'Automatisch'], ['light', 'Licht'], ['dark', 'Donker']].map(([k, l]) => `<button data-t="${k}" class="${(localStorage.getItem('gw-theme') || 'auto') === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
         <div><label>Tekstgrootte</label><div class="seg" id="s-size"><button data-z="" class="${localStorage.getItem('gw-big') ? '' : 'on'}">Normaal</button><button data-z="1" class="${localStorage.getItem('gw-big') ? 'on' : ''}">Groot (buiten, met handschoenen)</button></div></div>`)]);
