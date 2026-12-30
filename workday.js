@@ -45,8 +45,8 @@ VIEWS.dag = {
       ${panel('F', '3', "Foto's", `<div class="row" style="margin-bottom:8px"><select id="ph-cat" style="width:auto;flex:1;min-width:150px">${L.FOTO_CATS.map(([kk, l]) => `<option value="${kk}">${esc(l)}</option>`).join('')}</select><select id="ph-dp" style="width:auto;flex:1;min-width:130px"></select>
         <label class="btn upl acc">${ic('pin')} GPS-camera<input type="file" accept="image/*" capture="environment" data-gps="F"></label><label class="btn upl">${ic('cam')} Camera<input type="file" accept="image/*" capture="environment" multiple data-upl></label><label class="btn upl">${ic('img')} Bibliotheek<input type="file" accept="image/*" multiple data-upl></label></div><div class="gal" id="gal"></div>`, '<span class="badge" id="ph-count"></span>')}
       ${panel('O', '4', 'Opmerkingen', `<div class="fg"><div><label for="f-an">Bij aankomst</label><textarea id="f-an" data-f="arrivalNotes" rows="2">${esc(W.arrivalNotes || '')}</textarea></div><div><label for="f-rem">Bijzonderheden tijdens het werk</label><textarea id="f-rem" data-f="remarks" rows="2">${esc(W.remarks || '')}</textarea></div><div><label for="f-end">Laatste opmerkingen</label><textarea id="f-end" data-f="endNotes" rows="2">${esc(W.endNotes || '')}</textarea></div></div>`)}
-      ${panel('G', '5', 'Werkverslag', `<textarea id="f-report" rows="9" style="min-height:180px" placeholder="Laat de AI het verslag schrijven of vul het standaardverslag in. Je kunt het daarna aanpassen.">${esc((W.report && W.report.text) || '')}</textarea><div id="ai-check" class="alerts" style="margin-top:6px"></div><div class="tiny mut" id="rep-meta" style="margin-top:4px"></div>`,
-        `<span class="tiny mut" id="ai-st">${CAP.sample ? '' : (window.claude && window.claude.standalone ? 'AI alleen in de online versie' : 'AI niet beschikbaar in deze weergave')}</span><button class="btn sm acc" id="ai-go"${CAP.sample ? '' : ' disabled'}>${ic('ai')} AI-verslag</button><button class="btn sm" id="tpl-go">Standaardverslag</button>`)}
+      ${panel('G', '5', 'Werkverslag', `<textarea id="f-report" rows="9" style="min-height:180px" placeholder="Schrijf het verslag of vul het standaardverslag in. Je kunt het daarna aanpassen.">${esc((W.report && W.report.text) || '')}</textarea><div id="ai-check" class="alerts" style="margin-top:6px"></div><div class="tiny mut" id="rep-meta" style="margin-top:4px"></div>`,
+        `<button class="btn sm" id="tpl-go">Standaardverslag</button>`)}
       ${panel('H', '6', 'PDF-dagrapport', `<div id="vers"></div>`, `<button class="btn sm pri" id="pdf-go">${ic('pdf')} Nieuwe versie genereren</button>`, 'flush')}
       </div>
       <aside class="stack" style="position:sticky;top:64px">
@@ -78,7 +78,7 @@ VIEWS.dag = {
       if (t.dataset.time) { if (t.value) W.times[t.dataset.time] = t.value; else delete W.times[t.dataset.time]; $('#tfw-' + t.dataset.time).classList.toggle('done', !!t.value); this.refreshDerived(); scheduleSave(); }
       else if (t.dataset.f) { W[t.dataset.f] = t.value; scheduleSave(); }
       else if (t.dataset.num === 'km') { const v = t.value.trim().replace(',', '.'); if (v === '') W.km = null; else if (/^\d+(\.\d+)?$/.test(v)) W.km = Number(v); else return; this.refreshDerived(); scheduleSave(); }
-      else if (t.id === 'f-report') { W.report = { ...(W.report || {}), text: t.value, source: W.report && W.report.source === 'ai' ? 'ai (aangepast)' : (W.report && W.report.source) || 'handmatig', editedAt: Date.now() }; this.checkReport(); scheduleSave(900); }
+      else if (t.id === 'f-report') { W.report = { ...(W.report || {}), text: t.value, source: W.report && /^ai/.test(W.report.source || '') ? 'aangepast' : (W.report && W.report.source) || 'handmatig', editedAt: Date.now() }; this.checkReport(); scheduleSave(900); }
     });
     el.addEventListener('change', async (e) => {
       const t = e.target;
@@ -107,7 +107,6 @@ VIEWS.dag = {
     $('#b-dup').addEventListener('click', async () => { await saveNow(); duplicateWorkday(W); });
     $('#b-del').addEventListener('click', async () => { if (await confirmBox('Werkdag naar prullenbak?', `Deze werkdag gaat naar de prullenbak in het archief. Foto's en rapporten blijven bewaard en je kunt de werkdag terugzetten.`, 'Naar prullenbak', true)) { W.deleted = true; W.deletedAt = Date.now(); dirty = true; await saveNow(); location.hash = 'archief'; toast('In prullenbak geplaatst'); } });
     $('#b-date').addEventListener('click', () => this.changeDate());
-    $('#ai-go').addEventListener('click', () => this.writeAI());
     $('#tpl-go').addEventListener('click', async () => { if ($('#f-report').value.trim() && !(await confirmBox('Verslag vervangen?', 'Het huidige verslag wordt vervangen. Eerder gemaakte PDF\'s blijven ongewijzigd.', 'Vervangen'))) return; const txt = L.templateReport(W, A.rowProjName(W)); $('#f-report').value = txt; W.report = { text: txt, source: 'standaard', at: Date.now() }; this.checkReport(); scheduleSave(0); });
     $('#pdf-go').addEventListener('click', () => this.makePdf());
     $('#b-pdf2').addEventListener('click', () => this.makePdf());
@@ -320,38 +319,6 @@ VIEWS.dag = {
     $('#ai-check').innerHTML = msgs.map((m) => `<div class="alert warn">${esc(m)}</div>`).join('');
     const r = W.report || {};
     $('#rep-meta').textContent = r.text ? `Bron: ${r.source || 'handmatig'}${r.at ? ' · ' + L.fmtTimestamp(r.at) : ''}${r.editedAt ? ' · aangepast ' + L.fmtTimestamp(r.editedAt) : ''}` : '';
-  },
-  async writeAI() {
-    if (!CAP.sample) return;
-    if ($('#f-report').value.trim() && !(await confirmBox('Verslag opnieuw schrijven?', 'Het huidige verslag wordt vervangen. Eerder gemaakte PDF\'s blijven ongewijzigd.', 'Opnieuw schrijven'))) return;
-    await saveNow();
-    const facts = L.reportFacts(W, A.rowProjName(W));
-    const prompt = `Schrijf een kort, zakelijk dagverslag in professioneel Nederlands voor een inmeter in de glasvezelaanleg (onderaannemer). De inmeter loopt DP-gebieden af, scant ze in en uploadt de scan. Het verslag gaat naar de aannemer.
-
-Regels:
-- Gebruik UITSLUITEND de gegevens in het JSON-blok. Verzin niets.
-- Wat niet in de gegevens staat, noem je niet. Schrijf nooit dat iets ontbreekt of niet is geregistreerd.
-- Geen aansluitingen, meters, afmetingen, weer of toelichting.
-- Tijden, kilometers en de lijst met DP-codes staan al apart in het rapport: herhaal die NIET.
-- Schrijf 1 tot 3 zinnen: op welke datum hoeveel DP's zijn ingemeten en voor welke projecten, en dat ze geüpload zijn. Voeg daarna eventuele opmerkingen toe, kort.
-- Geen markdown, geen kopjes, geen opsomming, geen groet of handtekening. Maximaal 70 woorden.
-
-Gegevens:
-${JSON.stringify(facts, null, 1)}
-
-Geef alleen de tekst van het verslag.`;
-    const st = $('#ai-st'), btn = $('#ai-go'), ta = $('#f-report');
-    btn.disabled = true; st.innerHTML = '<span class="spin"></span> schrijven…';
-    try {
-      const r = await CAP.sample(prompt, { modelTier: 'default', cache: false, onText: ({ text }) => { ta.value = text; } });
-      const txt = (r.text || '').trim(); ta.value = txt;
-      W.report = { text: txt, source: 'ai', at: Date.now() }; this.checkReport(); scheduleSave(0);
-      st.textContent = 'Concept klaar, controleer de tekst';
-    } catch (e) {
-      st.textContent = '';
-      toast(e && e.code === 'not_granted' ? 'Geen toestemming voor AI. Gebruik het standaardverslag.' : e && e.code === 'rate_limited' ? 'AI is even druk. Probeer het zo opnieuw.' : 'AI-verslag mislukt: ' + (e && (e.message || e.code)), true);
-      if (W.report && W.report.text) ta.value = W.report.text;
-    } finally { btn.disabled = false; }
   },
 
   /* ----- PDF ----- */

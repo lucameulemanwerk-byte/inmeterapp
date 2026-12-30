@@ -115,7 +115,7 @@
     });
     ctx.compact = true; ctx.y = 27;
     title(ctx, 'Werkrapport', `${projName !== ontbr ? projName + ' · ' : ''}${L.fmtDateLong(w.date)} · week ${k.week}`);
-    const meta = [['Project' + (projList.length > 1 ? 'en' : ''), projName], ['Datum', `${L.dayName(w.date)} ${L.fmtDateShort(w.date)} · week ${k.week}`]];
+    const meta = [['Project' + (projList.length > 1 ? 'en' : ''), projList.join('\n') || ontbr], ['Datum', `${L.dayName(w.date)} ${L.fmtDateShort(w.date)} · week ${k.week}`]];
     if (s.employee) meta.push(['Inmeter', s.employee]);
     const cls = (opt.clients && opt.clients.length) ? opt.clients : [(project && project.client) || s.client].filter(Boolean);
     if (cls.length) meta.push([cls.length > 1 ? 'Aannemers / opdrachtgevers' : 'Aannemer / opdrachtgever', cls.join(', ')]);
@@ -203,7 +203,7 @@
     const s = opt.settings || {}, pr = opt.project || null;
     const ctx = make(jsPDF, autoTable, {
       orientation: 'landscape', title: opt.title, employee: s.employee, company: s.company, logo: opt.logo, headerRight: opt.headerRight,
-      footerLeft: `${s.company || s.employee || ''}${s.company || s.employee ? ' · ' : ''}${opt.title} · gegenereerd ${L.fmtTimestamp(opt.generatedAt || Date.now())}`,
+      footerLeft: `${s.company || s.employee || ''}${s.company || s.employee ? ' · ' : ''}${opt.title}`,
     });
     ctx.cols = 6; ctx.compact = true; ctx.y = 25;
     const days = opt.days.filter((d) => !d.deleted).sort((a, b) => a.date.localeCompare(b.date));
@@ -240,16 +240,6 @@
     const totalOf = (c) => (c.netWork === null && travelOf(c) === null ? null : (c.netWork || 0) + (travelOf(c) || 0));
     const sumTotal = (ds) => ds.reduce((a, d) => a + (totalOf(L.computeDay(d)) || 0), 0);
     const allTotal = sumTotal(days);
-    // Statusbadge rechtsboven: Definitief als alle werkdagen zijn afgerond, anders Concept
-    const final = days.length > 0 && days.every((d) => d.status === 'afgerond');
-    {
-      const { doc } = ctx, bt = final ? 'DEFINITIEF' : 'CONCEPT';
-      doc.setFont('helvetica', 'bold'); doc.setFontSize(9);
-      const bw = doc.getTextWidth(bt) + 10, bx = W - M - bw, by = 22;
-      if (final) { doc.setFillColor(22, 128, 61); doc.setDrawColor(22, 128, 61); } else { doc.setFillColor(255, 244, 214); doc.setDrawColor(...WARN); }
-      doc.setLineWidth(0.4); doc.roundedRect(bx, by, bw, 8, 1.6, 1.6, 'FD');
-      doc.setTextColor(...(final ? [255, 255, 255] : WARN)); doc.text(bt, bx + bw / 2, by + 5.4, { align: 'center' });
-    }
     tiles(ctx, [
       ['Werkdagen', String(agg.days)],
       ['Werkuren', L.fmtDur(agg.net) + ' u'],
@@ -268,7 +258,7 @@
       const c = L.computeDay(d);
       const n = L.dpGroups(d, rowName(d)).reduce((a, g) => a + g.rows.length, 0);
       const who = multiName && opt.nameOf(d) ? '\n' + opt.nameOf(d) : '';
-      return [L.fmtDateShort(d.date) + '\n' + L.dayName(d.date).slice(0, 2), (opt.projectName(d) || '-') + who, n ? L.pl(n, 'DP', "DP's") : '-', T(d, 'departHome'), T(d, 'arriveSite'), T(d, 'endWork'), T(d, 'arriveHome'),
+      return [L.fmtDateShort(d.date) + '\n' + L.dayName(d.date).slice(0, 2), (opt.projectName(d) || '-').split(/,\s*/).join('\n') + who, n ? L.pl(n, 'DP', "DP's") : '-', T(d, 'departHome'), T(d, 'arriveSite'), T(d, 'endWork'), T(d, 'arriveHome'),
         ...(hasP ? [c.pausesRegistered ? dur(c.pauses) : '-'] : []), c.netWork === null ? '-' : dur(c.netWork), travelOf(c) === null ? '-' : dur(travelOf(c)), totalOf(c) === null ? '-' : dur(totalOf(c)), c.km === null ? '-' : km(c.km)];
     };
     const nCols = hasP ? 12 : 11;

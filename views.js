@@ -95,10 +95,10 @@ function dayRows(list) {
     const c = L.computeDay(w), t = w.times || {};
     return `<tr class="click" data-id="${esc(w.id)}"><td data-l="Datum"><b>${esc(L.dayName(w.date).slice(0, 2))}</b> ${esc(L.fmtDateShort(w.date).slice(0, 5))}</td><td data-l="Project">${esc(projName(w) || '—')}</td><td class="wide" data-l="DP's">${c.tp.codes.length ? codesHtml(c.tp.codes, 8) : '<span class="mut">—</span>'}</td>
       <td class="num" data-l="Vertrek">${esc(t.departHome || '–')}</td><td class="num" data-l="Aankomst">${esc(t.arriveSite || '–')}</td><td class="num" data-l="Einde">${esc(t.endWork || '–')}</td><td class="num" data-l="Thuis">${esc(t.arriveHome || '–')}</td>
-      <td class="n" data-l="Werkuren"><b>${dur(c.netWork)}</b></td><td class="n" data-l="Reistijd">${dur(c.travelTotal, c.travelPartial)}</td><td class="n" data-l="Km">${c.km === null ? '–' : kmS(c.km)}</td><td class="n" data-l="DP's">${c.tp.uniqueCodes}</td><td data-l="Status">${statusBadge(w)}</td></tr>`;
+      <td class="n" data-l="Werkuren"><b>${dur(c.netWork)}</b></td><td class="n" data-l="Reisuren">${dur(c.travelTotal, c.travelPartial)}</td><td class="n" data-l="Km">${c.km === null ? '–' : kmS(c.km)}</td><td class="n" data-l="DP's">${c.tp.uniqueCodes}</td><td data-l="Status">${statusBadge(w)}</td></tr>`;
   }).join('');
 }
-const WTH = '<thead><tr><th>Datum</th><th>Project</th><th>DP-codes</th><th>Vertrek</th><th>Aankomst</th><th>Einde</th><th>Thuis</th><th class="n">Werkuren</th><th class="n">Reistijd</th><th class="n">Km</th><th class="n">Aantal</th><th>Status</th></tr></thead>';
+const WTH = '<thead><tr><th>Datum</th><th>Project</th><th>DP-codes</th><th>Vertrek</th><th>Aankomst</th><th>Einde</th><th>Thuis</th><th class="n">Werkuren</th><th class="n">Reisuren</th><th class="n">Km</th><th class="n">Aantal</th><th>Status</th></tr></thead>';
 const wfoot = (a, label) => `<tfoot><tr><td colspan="7">${esc(label)}</td><td class="n">${L.fmtDur(a.net)}</td><td class="n">${L.fmtDur(a.travel)}</td><td class="n">${kmS(a.km)}</td><td class="n">${a.uniqueCodes}</td><td></td></tr></tfoot>`;
 function specHtml(b) {
   if (!b.lines.length) return `<div class="empty">Stel je tarieven in bij <a href="#instellingen">Instellingen</a> om hier automatisch een factuurspecificatie te zien.</div>`;
@@ -116,11 +116,10 @@ function dpByProject(days) {
   for (const m of per.values()) for (const e of m.values()) { const t = S.get('tpcodes', e.code); if (t && L.dpState(t).key === 'groen') e.status = 'geupload'; }
   return [...per.entries()].map(([project, m]) => ({ project, list: [...m.values()].sort((a, b) => a.code.localeCompare(b.code)) }));
 }
-const dpStBadge = () => '<span class="badge ok">geüpload</span>';
 function dpTable(days) {
   const groups = dpByProject(days);
   if (!groups.length) return '<div class="empty">Geen DP\'s in deze periode.</div>';
-  return `<table class="t"><thead><tr><th>DP-code</th><th>Datum</th><th>Status</th></tr></thead><tbody>${groups.map((g) => `<tr><td colspan="3" class="b small" style="background:var(--panel2)">Project ${esc(g.project)} · ${L.pl(g.list.length, 'DP', "DP's")}</td></tr>${g.list.map((e) => `<tr><td class="code">${esc(e.code)}</td><td class="small num">${esc(e.dates.join(', '))}</td><td>${dpStBadge(e.status)}</td></tr>`).join('')}`).join('')}</tbody></table>`;
+  return `<table class="t"><thead><tr><th>DP-code</th><th>Datum</th></tr></thead><tbody>${groups.map((g) => `<tr><td colspan="2" class="b small" style="background:var(--panel2)">${esc(g.project)} · ${L.pl(g.list.length, 'DP', "DP's")} ingemeten</td></tr>${g.list.map((e) => `<tr><td class="code">${esc(e.code)}</td><td class="small num">${esc(e.dates.join(', '))}</td></tr>`).join('')}`).join('')}</tbody></table>`;
 }
 VIEWS.week = {
   sel: null, proj: '', money: true,
@@ -129,18 +128,19 @@ VIEWS.week = {
     const el = this.el; if (!el || !el.isConnected) return;
     const { week, weekYear } = this.sel;
     const mon = L.mondayOfIsoWeek(week, weekYear), sun = L.addDays(mon, 6);
-    const allW = workdays().filter((w) => L.inWeek(w, week, weekYear));
+    const selIds = PROJPICK.get();
+    const allW = PROJPICK.scope(workdays().filter((w) => L.inWeek(w, week, weekYear)), selIds);
     const list = allW.slice().sort((a, b) => a.date.localeCompare(b.date));
     const a = L.aggregate(list), st = S.settings(), b = L.billing(list, st.rates);
-    const p = null;
+    const p = selIds.length === 1 ? S.get('projects', selIds[0]) : null, selLab = selIds.length ? PROJPICK.label(selIds) : '';
     const key = `week-${weekYear}-${String(week).padStart(2, '0')}`;
-    const groups = dpByProject(list), nUp = groups.reduce((x, g) => x + g.list.filter((e) => e.status === 'geupload').length, 0);
+    const groups = dpByProject(list);
     el.innerHTML = pagehead('Weekstaat', `Overzicht voor de aannemer en bijlage bij je factuur · ${esc(L.fmtDateShort(mon))} t/m ${esc(L.fmtDateShort(sun))}`,
       `<button class="btn sm" id="wk-xls"${list.length ? '' : ' disabled'}>${ic('xls')} Excel</button><button class="btn sm pri" id="wk-pdf"${list.length ? '' : ' disabled'}>${ic('pdf')} Weekstaat PDF</button>`) + tabs('week') +
-      `<div class="panel" style="margin-bottom:12px"><div class="pb row"><div class="pager"><button class="btn ic" id="wk-prev" aria-label="Vorige week">${ic('left')}</button><b>Week ${week} · ${weekYear}</b><button class="btn ic" id="wk-next" aria-label="Volgende week">${ic('right')}</button></div><button class="btn sm" id="wk-now">Deze week</button><span class="grow"></span>
+      `<div class="panel" style="margin-bottom:12px"><div class="pb row"><div class="pager"><button class="btn ic" id="wk-prev" aria-label="Vorige week">${ic('left')}</button><b>Week ${week} · ${weekYear}</b><button class="btn ic" id="wk-next" aria-label="Volgende week">${ic('right')}</button></div><button class="btn sm" id="wk-now">Deze week</button>${PROJPICK.html('wk-pp')}<span class="grow"></span>
         <label class="chk"><input type="checkbox" id="wk-money"${this.money ? ' checked' : ''}> Bedragen op PDF</label></div></div>
-      <div class="kpis">${kpi('Werkdagen', String(a.days), '', `${a.completed} afgerond`, true)}${kpi('Werkuren', L.fmtDur(a.net), 'u', '&nbsp;')}${kpi('Reistijd', L.fmtDur(a.travel), 'u', '&nbsp;')}${kpi('Gereden kilometers', kmS(a.km), 'km', '&nbsp;')}${kpi("DP's ingemeten", String(a.uniqueCodes), '', groups.length ? `${L.pl(groups.length, 'project', 'projecten')}` : '&nbsp;')}${kpi('Geüpload', String(nUp), '', a.uniqueCodes ? `van ${a.uniqueCodes}` : '&nbsp;')}${b.lines.length ? kpi('Totaal excl. btw', L.fmtMoney(b.subtotal), '', 'eigen tarieven') : ''}</div>
-      <div class="panel" style="margin-bottom:12px"><div class="ph"><h2>Dagregistratie${p ? ' · ' + esc(p.name) : ''}</h2></div><div class="pb flush scroll"><table class="t stk">${WTH}<tbody>${dayRows(list) || '<tr><td colspan="12"><div class="empty">Geen werkdagen in deze week.</div></td></tr>'}</tbody>${list.length ? wfoot(a, `Totaal week ${week}`) : ''}</table></div></div>
+      <div class="kpis">${kpi('Werkdagen', String(a.days), '', `${a.completed} afgerond`, true)}${kpi('Werkuren', L.fmtDur(a.net), 'u', 'excl. pauzes')}${kpi('Reisuren', L.fmtDur(a.travel), 'u', '&nbsp;')}${kpi('Totaal uren', L.fmtDur(a.net + a.travel), 'u', 'werk + reizen')}${kpi('Gereden kilometers', kmS(a.km), 'km', '&nbsp;')}${kpi("DP's ingemeten", String(a.uniqueCodes), '', groups.length ? `${L.pl(groups.length, 'project', 'projecten')}` : '&nbsp;')}${b.lines.length ? kpi('Totaal excl. btw', L.fmtMoney(b.subtotal), '', 'eigen tarieven') : ''}</div>
+      <div class="panel" style="margin-bottom:12px"><div class="ph"><h2>Dagregistratie${selLab ? ' · ' + esc(selLab) : ''}</h2></div><div class="pb flush scroll"><table class="t stk">${WTH}<tbody>${dayRows(list) || '<tr><td colspan="12"><div class="empty">Geen werkdagen in deze week.</div></td></tr>'}</tbody>${list.length ? wfoot(a, `Totaal week ${week}`) : ''}</table></div></div>
       <div class="cols c2"><div class="panel"><div class="ph"><h2>Ingemeten DP's per project</h2><a class="btn sm" href="#kaart">DP-kaart</a></div><div class="pb flush scroll">${dpTable(list)}</div></div>
       <div class="stack"><div class="panel"><div class="ph"><h2>Factuurspecificatie</h2><a class="btn sm" href="#instellingen">Tarieven</a></div><div class="pb flush">${specHtml(b)}</div></div>
       <div class="panel"><div class="ph"><h2>Gemaakte weekstaten</h2></div><div class="pb flush">${versionsHtml(key)}</div></div></div></div>`;
@@ -149,8 +149,9 @@ VIEWS.week = {
     $('#wk-prev').addEventListener('click', () => go(-1)); $('#wk-next').addEventListener('click', () => go(1));
     $('#wk-now').addEventListener('click', () => { const k = L.isoWeek(L.todayISO()); this.sel = { week: k.week, weekYear: k.weekYear }; this.refresh(); });
     $('#wk-money').addEventListener('change', (e) => { this.money = e.target.checked; });
+    PROJPICK.bind(el, 'wk-pp', () => this.refresh());
     $$('tr.click', el).forEach((tr) => tr.addEventListener('click', () => { location.hash = 'dag-' + tr.dataset.id; }));
-    $('#wk-pdf').addEventListener('click', async (e) => { const bt = e.currentTarget; bt.disabled = true; try { await periodPdf('week', key, `Weekstaat week ${week} ${weekYear}${p ? ' ' + p.name : ''}`, list, { subtitle: `${L.fmtDateShort(mon)} t/m ${L.fmtDateShort(sun)}`, headerRight: `Weekstaat · week ${week} ${weekYear}`, monday: mon, showMoney: this.money }); } catch (err) { toast('PDF mislukt: ' + err.message, true); } bt.disabled = false; });
+    $('#wk-pdf').addEventListener('click', async (e) => { const bt = e.currentTarget; bt.disabled = true; try { await periodPdf('week', key, `Weekstaat week ${week} ${weekYear}${p ? ' ' + p.name : ''}`, list, { subtitle: `${L.fmtDateShort(mon)} t/m ${L.fmtDateShort(sun)}`, headerRight: `Weekstaat · week ${week} ${weekYear}`, monday: mon, showMoney: this.money, ...(p ? { project: p } : {}) }); } catch (err) { toast('PDF mislukt: ' + err.message, true); } bt.disabled = false; });
     $('#wk-xls').addEventListener('click', () => exportExcel(list, `Weekstaat_${weekYear}-W${String(week).padStart(2, '0')}${p ? '_' + p.name.replace(/\W+/g, '') : ''}.xlsx`).catch((err) => toast(err.message, true)));
   },
 };
@@ -164,15 +165,16 @@ VIEWS.maand = {
   refresh() {
     const el = this.el; if (!el || !el.isConnected) return;
     const { y, m } = this.sel;
-    const list = workdays().filter((w) => L.inMonth(w, y, m)).sort((a, b) => a.date.localeCompare(b.date));
+    const selIds = PROJPICK.get(), p = selIds.length === 1 ? S.get('projects', selIds[0]) : null;
+    const list = PROJPICK.scope(workdays().filter((w) => L.inMonth(w, y, m)), selIds).sort((a, b) => a.date.localeCompare(b.date));
     const a = L.aggregate(list);
     const key = `month-${y}-${String(m).padStart(2, '0')}`, label = `Maandrapport ${L.monthName(m)} ${y}`;
     const mFrom = `${y}-${String(m).padStart(2, '0')}-01`, mTo = `${y}-${String(m).padStart(2, '0')}-31`, b = L.billing(list, S.settings().rates);
     const weeks = new Map(); for (const w of list) { const k = L.isoWeek(w.date); const kk = `${k.weekYear}-${k.week}`; if (!weeks.has(kk)) weeks.set(kk, { k, d: [] }); weeks.get(kk).d.push(w); }
     el.innerHTML = pagehead('Maandrapport', 'Automatisch samengesteld uit alle werkdagen van de maand', `<button class="btn sm" id="mo-xls"${list.length ? '' : ' disabled'}>${ic('xls')} Excel</button><button class="btn sm pri" id="mo-pdf"${list.length ? '' : ' disabled'}>${ic('pdf')} Maandrapport PDF</button>`) + tabs('maand') +
-      `<div class="panel" style="margin-bottom:12px"><div class="pb row"><div class="pager"><button class="btn ic" id="mo-prev" aria-label="Vorige maand">${ic('left')}</button><b>${esc(L.monthName(m).replace(/^./, (c) => c.toUpperCase()))} ${y}</b><button class="btn ic" id="mo-next" aria-label="Volgende maand">${ic('right')}</button></div><span class="grow"></span><label class="chk"><input type="checkbox" id="mo-money"${this.money ? ' checked' : ''}> Bedragen op PDF</label></div></div>
-      <div class="kpis">${kpi('Werkdagen', String(a.days), '', `${a.completed} afgerond`, true)}${kpi('Werkuren', L.fmtDur(a.net), 'u', '&nbsp;')}${kpi('Reistijd', L.fmtDur(a.travel), 'u', '&nbsp;')}${kpi('Gereden kilometers', kmS(a.km), 'km', '&nbsp;')}${kpi("DP's ingemeten", String(a.uniqueCodes), '', '&nbsp;')}${b.lines.length ? kpi('Totaal excl. btw', L.fmtMoney(b.subtotal), '', '&nbsp;') : ''}</div>
-      <div class="panel" style="margin-bottom:12px"><div class="ph"><h2>Per week</h2></div><div class="pb flush scroll"><table class="t"><thead><tr><th>Week</th><th class="n">Dagen</th><th class="n">Werkuren</th><th class="n">Reistijd</th><th class="n">Km</th><th class="n">DP's</th><th></th></tr></thead><tbody>${[...weeks.values()].map(({ k, d }) => { const c = L.aggregate(d); return `<tr><td class="b">Week ${k.week}</td><td class="n">${c.days}</td><td class="n">${L.fmtDur(c.net)}</td><td class="n">${L.fmtDur(c.travel)}</td><td class="n">${kmS(c.km)}</td><td class="n">${c.uniqueCodes}</td><td><button class="btn sm" data-wk="${k.week}-${k.weekYear}">Weekstaat</button></td></tr>`; }).join('') || '<tr><td colspan="7"><div class="empty">Geen werkdagen.</div></td></tr>'}</tbody></table></div></div>
+      `<div class="panel" style="margin-bottom:12px"><div class="pb row"><div class="pager"><button class="btn ic" id="mo-prev" aria-label="Vorige maand">${ic('left')}</button><b>${esc(L.monthName(m).replace(/^./, (c) => c.toUpperCase()))} ${y}</b><button class="btn ic" id="mo-next" aria-label="Volgende maand">${ic('right')}</button></div>${PROJPICK.html('mo-pp')}<span class="grow"></span><label class="chk"><input type="checkbox" id="mo-money"${this.money ? ' checked' : ''}> Bedragen op PDF</label></div></div>
+      <div class="kpis">${kpi('Werkdagen', String(a.days), '', `${a.completed} afgerond`, true)}${kpi('Werkuren', L.fmtDur(a.net), 'u', 'excl. pauzes')}${kpi('Reisuren', L.fmtDur(a.travel), 'u', '&nbsp;')}${kpi('Totaal uren', L.fmtDur(a.net + a.travel), 'u', 'werk + reizen')}${kpi('Gereden kilometers', kmS(a.km), 'km', '&nbsp;')}${kpi("DP's ingemeten", String(a.uniqueCodes), '', '&nbsp;')}${b.lines.length ? kpi('Totaal excl. btw', L.fmtMoney(b.subtotal), '', '&nbsp;') : ''}</div>
+      <div class="panel" style="margin-bottom:12px"><div class="ph"><h2>Per week</h2></div><div class="pb flush scroll"><table class="t"><thead><tr><th>Week</th><th class="n">Dagen</th><th class="n">Werkuren</th><th class="n">Reisuren</th><th class="n">Km</th><th class="n">DP's</th><th></th></tr></thead><tbody>${[...weeks.values()].map(({ k, d }) => { const c = L.aggregate(d); return `<tr><td class="b">Week ${k.week}</td><td class="n">${c.days}</td><td class="n">${L.fmtDur(c.net)}</td><td class="n">${L.fmtDur(c.travel)}</td><td class="n">${kmS(c.km)}</td><td class="n">${c.uniqueCodes}</td><td><button class="btn sm" data-wk="${k.week}-${k.weekYear}">Weekstaat</button></td></tr>`; }).join('') || '<tr><td colspan="7"><div class="empty">Geen werkdagen.</div></td></tr>'}</tbody></table></div></div>
       <div class="panel" style="margin-bottom:12px"><div class="ph"><h2>Werkdagen</h2></div><div class="pb flush scroll"><table class="t stk">${WTH}<tbody>${dayRows(list)}</tbody>${list.length ? wfoot(a, 'Totaal maand') : ''}</table></div></div>
       <div class="panel" style="margin-bottom:12px"><div class="ph"><h2>Ingemeten DP's per project</h2></div><div class="pb flush scroll">${dpTable(list)}</div></div>
       <div class="cols c2"><div class="panel"><div class="ph"><h2>Factuurspecificatie</h2></div><div class="pb flush">${specHtml(b)}</div></div><div class="panel"><div class="ph"><h2>Gemaakte maandrapporten</h2></div><div class="pb flush">${versionsHtml(key)}</div></div></div>`;
@@ -180,9 +182,10 @@ VIEWS.maand = {
     const go = (n) => { let mm = m + n, yy = y; if (mm < 1) { mm = 12; yy--; } if (mm > 12) { mm = 1; yy++; } this.sel = { y: yy, m: mm }; this.refresh(); };
     $('#mo-prev').addEventListener('click', () => go(-1)); $('#mo-next').addEventListener('click', () => go(1));
     $('#mo-money').addEventListener('change', (e) => { this.money = e.target.checked; });
+    PROJPICK.bind(el, 'mo-pp', () => this.refresh());
     $$('tr.click', el).forEach((tr) => tr.addEventListener('click', () => { location.hash = 'dag-' + tr.dataset.id; }));
     $$('[data-wk]', el).forEach((bt) => bt.addEventListener('click', () => { const [w, yy] = bt.dataset.wk.split('-').map(Number); VIEWS.week.sel = { week: w, weekYear: yy }; location.hash = 'week'; }));
-    $('#mo-pdf').addEventListener('click', async (e) => { const bt = e.currentTarget; bt.disabled = true; try { await periodPdf('month', key, label, list, { subtitle: `${L.pl(list.length, 'werkdag', 'werkdagen')}`, headerRight: label, showMoney: this.money }); } catch (err) { toast('PDF mislukt: ' + err.message, true); } bt.disabled = false; });
+    $('#mo-pdf').addEventListener('click', async (e) => { const bt = e.currentTarget; bt.disabled = true; try { await periodPdf('month', key, label, list, { subtitle: `${L.pl(list.length, 'werkdag', 'werkdagen')}`, headerRight: label, showMoney: this.money, ...(p ? { project: p } : {}) }); } catch (err) { toast('PDF mislukt: ' + err.message, true); } bt.disabled = false; });
     $('#mo-xls').addEventListener('click', () => exportExcel(list, `Maand_${y}-${String(m).padStart(2, '0')}.xlsx`).catch((err) => toast(err.message, true)));
   },
 };
@@ -203,26 +206,28 @@ VIEWS.archief = {
         <div><label for="fa-month">Maand</label><select id="fa-month"><option value="">Alle</option>${L.MAANDEN.map((m, i) => `<option value="${i + 1}"${String(i + 1) === f.month ? ' selected' : ''}>${m}</option>`).join('')}</select></div>
         <div><label for="fa-week">Week</label><input id="fa-week" inputmode="numeric" value="${esc(f.week)}"></div>
         <div><label for="fa-date">Datum</label><input id="fa-date" type="date" value="${esc(f.date)}"></div>
-        <div><label for="fa-project">Project</label><select id="fa-project"><option value="">Alle</option>${projects().map((p) => `<option value="${esc(p.id)}"${p.id === f.project ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select></div>
+        <div><label>Projecten</label>${PROJPICK.html('fa-pp')}</div>
 
         <div><label for="fa-code">DP-code</label><input id="fa-code" list="fa-codes" value="${esc(f.code)}" autocapitalize="characters"><datalist id="fa-codes">${S.list('tpcodes').map((c) => `<option value="${esc(c.code)}">`).join('')}</datalist></div>
         <div><label for="fa-status">Status</label><select id="fa-status"><option value="">Alle</option><option value="afgerond"${f.status === 'afgerond' ? ' selected' : ''}>Afgerond</option><option value="concept"${f.status === 'concept' ? ' selected' : ''}>Open</option></select></div>
       </div></div></div>
       <div class="panel"><div class="ph" id="bulk"></div><div class="pb flush scroll" id="ar-res"></div></div>`;
     renderSync();
-    const map = { 'fa-q': 'q', 'fa-year': 'year', 'fa-month': 'month', 'fa-week': 'week', 'fa-date': 'date', 'fa-project': 'project', 'fa-code': 'code', 'fa-status': 'status' };
+    const map = { 'fa-q': 'q', 'fa-year': 'year', 'fa-month': 'month', 'fa-week': 'week', 'fa-date': 'date', 'fa-code': 'code', 'fa-status': 'status' };
     for (const [id, k] of Object.entries(map)) $('#' + id).addEventListener('input', (e) => { f[k] = e.target.value.trim(); this.refresh(); });
+    PROJPICK.bind(el, 'fa-pp', () => this.refresh());
     $('#ar-trash').addEventListener('click', () => { this.trash = !this.trash; this.refresh(); });
     this.refresh();
   },
   filtered() {
     const f = this.f, q = f.q.toLowerCase(), code = L.normCode(f.code);
+    const want = new Set(PROJPICK.get());
     return workdays().filter((w) => {
       if (f.year && !w.date.startsWith(f.year)) return false;
       if (f.month && Number(w.date.slice(5, 7)) !== Number(f.month)) return false;
       if (f.week && L.isoWeek(w.date).week !== Number(f.week)) return false;
       if (f.date && w.date !== f.date) return false;
-      if (f.project && w.projectId !== f.project && !A.dayProjects(w).includes((S.get('projects', f.project) || {}).name)) return false;
+      if (want.size && ![...PROJPICK.dayIds(w)].some((id) => want.has(id))) return false;
       if (f.village && w.village !== f.village) return false;
       if (f.status && (f.status === 'afgerond') !== (w.status === 'afgerond')) return false;
       if (code && !(w.tpRows || []).some((r) => L.normCode(r.code).includes(code))) return false;
@@ -237,7 +242,7 @@ VIEWS.archief = {
     const list = this.filtered();
     for (const id of [...this.sel]) if (!list.some((w) => w.id === id)) this.sel.delete(id);
     const a = L.aggregate(list), n = this.sel.size;
-    $('#bulk').innerHTML = `<label class="chk"><input type="checkbox" id="sel-all"${n && n === list.length ? ' checked' : ''}> ${n ? n + ' geselecteerd' : 'Alles'}</label><h2>${L.pl(list.length, 'werkdag', 'werkdagen')} · ${L.fmtDur(a.net)} u werkuren · ${kmS(a.km)} km · ${a.connections} aansl.</h2>
+    $('#bulk').innerHTML = `<label class="chk"><input type="checkbox" id="sel-all"${n && n === list.length ? ' checked' : ''}> ${n ? n + ' geselecteerd' : 'Alles'}</label><h2>${L.pl(list.length, 'werkdag', 'werkdagen')} · ${L.fmtDur(a.net)} u werkuren · ${kmS(a.km)} km · ${L.pl(a.uniqueCodes, "DP", "DP's")}</h2>
       <button class="btn sm" id="bk-xls"${list.length ? '' : ' disabled'}>${ic('xls')} Excel ${n ? '(selectie)' : ''}</button><button class="btn sm" id="bk-zip"${n ? '' : ' disabled'}>${ic('dl')} PDF's als ZIP</button>`;
     $('#ar-res').innerHTML = list.length ? `<table class="t stk"><thead><tr><th></th><th>Datum</th><th class="n">Wk</th><th>Project</th><th>DP-codes</th><th class="n">Werkuren</th><th class="n">Km</th><th class="n">DP's</th><th class="n">Foto's</th><th>PDF</th><th>Status</th></tr></thead><tbody>
       ${list.map((w) => { const c = L.computeDay(w); const lv = A.lastVersion(w.reports); return `<tr class="click" data-id="${esc(w.id)}"><td><input type="checkbox" data-sel="${esc(w.id)}"${this.sel.has(w.id) ? ' checked' : ''} aria-label="Selecteer"></td><td data-l="Datum"><b>${esc(L.fmtDateShort(w.date))}</b> <span class="mut tiny">${esc(L.dayName(w.date).slice(0, 2))}</span></td><td class="n" data-l="Week">${L.isoWeek(w.date).week}</td><td data-l="Project">${esc(projName(w) || '—')}</td><td class="wide" data-l="DP-codes">${c.tp.codes.length ? codesHtml(c.tp.codes, 5) : '—'}</td><td class="n" data-l="Werkuren"><b>${dur(c.netWork)}</b></td><td class="n" data-l="Km">${c.km === null ? '–' : kmS(c.km)}</td><td class="n" data-l="DP's">${c.tp.uniqueCodes}</td><td class="n" data-l="Foto's">${(w.photos || []).filter((p) => !p.deleted).length}</td><td data-l="PDF">${lv ? `<span class="badge acc">v${lv.v}</span>` : '<span class="mut">—</span>'}</td><td data-l="Status">${statusBadge(w)}</td></tr>`; }).join('')}

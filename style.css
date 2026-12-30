@@ -751,3 +751,22 @@ details.errs.panel{padding:10px 12px;margin:0}
 .incam .ic-shot:active{transform:scale(.92)}
 .incam .ic-shot:disabled{opacity:.4}
 html.incam-on body{overflow:hidden}
+/* Projectkeuze (meerdere projecten) */
+.pp{position:relative;display:inline-block;min-width:0}
+.pp-btn{display:inline-flex;align-items:center;gap:8px;max-width:100%;min-height:36px;padding:0 10px 0 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.pp-btn:hover{border-color:var(--mut)}
+.pp-lab{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:240px}
+.pp-n{min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--navy);color:var(--onnavy);font-size:12px;line-height:20px;text-align:center}
+.pp-car{flex:none;opacity:.6}
+.pp-pop{position:absolute;z-index:40;top:calc(100% + 6px);left:0;min-width:240px;max-width:min(320px,calc(100vw - 16px));background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 32px rgba(10,20,40,.16);padding:6px}
+.pp-list{max-height:260px;overflow:auto;border-top:1px solid var(--line);margin-top:4px;padding-top:4px}
+.pp-row{display:flex;align-items:center;gap:10px;padding:8px;border-radius:6px;font-size:14px;cursor:pointer}
+.pp-row:hover{background:var(--panel2)}
+.pp-row input{width:16px;height:16px;margin:0;accent-color:var(--navy)}
+.pp-row span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pp-all{font-weight:600}
+.pp-ft{display:flex;justify-content:space-between;gap:8px;border-top:1px solid var(--line);margin-top:4px;padding:8px 2px 2px}
+.pp-empty{padding:10px;font-size:13px;color:var(--mut)}
+.filters .pp{display:block}
+.filters .pp-btn{width:100%;min-height:var(--h);border-radius:6px;font-weight:500}
+.filters .pp-lab{flex:1;text-align:left;max-width:none}
