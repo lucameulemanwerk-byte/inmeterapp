@@ -85,10 +85,10 @@ function rowProject(r, w) {
   return w ? projOf(w) : null;
 }
 const rowProjName = (w) => (r) => { const p = rowProject(r, w); return p ? p.name : (w.projectName || ''); };
-const dayProjects = (w) => { const out = []; for (const r of w.tpRows || []) { if (!L.normCode(r.code)) continue; const p = rowProject(r, w); const n = p ? p.name : ''; if (n && !out.includes(n)) out.push(n); } if (!out.length) { const p = projOf(w); if (p) out.push(p.name); else if (w.projectName) out.push(w.projectName); } return out; };
+const dayProjects = (w) => { const out = []; for (const r of w.tpRows || []) { if (!L.normCode(r.code)) continue; const p = rowProject(r, w); const n = p ? p.name : ''; if (n && !out.includes(n)) out.push(n); } for (const id of w.projectIds || []) { const p = S.get('projects', id); if (p && !out.includes(p.name)) out.push(p.name); } if (!out.length) { const p = projOf(w); if (p) out.push(p.name); else if (w.projectName) out.push(w.projectName); } return out; };
 const projName = (w) => dayProjects(w).join(', ');
 // Aannemers/opdrachtgevers van alle projecten van een werkdag (uit Projecten, veld Aannemer / opdrachtgever).
-const dayClients = (w) => { const out = []; const add = (p) => { const c = p && (p.client || '').trim(); if (c && !out.includes(c)) out.push(c); }; for (const r of w.tpRows || []) if (L.normCode(r.code)) add(rowProject(r, w)); add(projOf(w)); return out; };
+const dayClients = (w) => { const out = []; const add = (p) => { const c = p && (p.client || '').trim(); if (c && !out.includes(c)) out.push(c); }; for (const r of w.tpRows || []) if (L.normCode(r.code)) add(rowProject(r, w)); for (const id of w.projectIds || []) add(S.get('projects', id)); add(projOf(w)); return out; };
 // DP-status bijwerken in de DP-lijst (kaart): geüpload met datum
 async function markDp(code, projectId, status, date) {
   const c = L.normCode(code); if (!c || !/^[A-Z0-9][A-Z0-9_.\-]*$/.test(c)) return;

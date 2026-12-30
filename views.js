@@ -323,7 +323,7 @@ VIEWS.projecten = {
     this.el = el;
     el.innerHTML = pagehead('Projecten & DP\'s', 'Elk project heeft een eigen DP-voorvoegsel. Bekende DP-codes zijn op de werkdag met één tik te kiezen.', `<button class="btn sm" id="pj-dps">${ic('grid')} DP's toevoegen</button><button class="btn sm pri" id="pj-new">${ic('plus')} Project</button>`) +
       `<div class="cols c21"><div class="stack"><div class="panel"><div class="ph"><h2>Projecten</h2></div><div class="pb flush scroll" id="pj-list"></div></div><div id="pj-detail"></div></div>
-      <div class="panel"><div class="ph"><h2>Zoek DP-code</h2></div><div class="pb"><input id="tp-q" type="search" value="${esc(this.q)}" placeholder="bijv. ODP004 of straatnaam" autocapitalize="characters"></div><div class="pb flush" id="tp-res"></div></div></div>`;
+      <div class="panel"><div class="ph"><h2>Zoek DP-code</h2></div><div class="pb"><input id="tp-q" type="search" value="${esc(this.q)}" placeholder="bijv. ODP004" autocapitalize="characters"></div><div class="pb flush" id="tp-res"></div></div></div>`;
     renderSync();
     $('#pj-new').addEventListener('click', () => editProject(null));
     $('#pj-dps').addEventListener('click', () => A.addDps(this.sel && this.sel !== '__none' ? this.sel : undefined));

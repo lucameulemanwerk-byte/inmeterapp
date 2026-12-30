@@ -13,6 +13,11 @@ window.addEventListener('pagehide', saveNow);
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
 
 const tf = (key, label) => `<div class="tf${(W.times || {})[key] ? ' done' : ''}" id="tfw-${key}"><label for="t-${key}">${esc(label)}</label><div class="in"><input type="time" id="t-${key}" data-time="${key}" value="${esc((W.times || {})[key] || '')}"><button class="btn" data-now="${key}" title="Huidige tijd">Nu</button></div></div>`;
+// Projecten van deze werkdag: het hoofdproject plus extra projecten (bijv. Alkmaar en Groningen op één dag).
+const dayPids = () => [...new Set([W.projectId, ...(W.projectIds || [])].filter((id) => id && S.get('projects', id)))];
+const setDayPids = (ids) => { ids = [...new Set(ids.filter(Boolean))]; W.projectIds = ids; const p = ids[0] ? S.get('projects', ids[0]) : null; W.projectId = p ? p.id : null; W.projectName = p ? p.name : ''; };
+const addProjOpts = () => { const have = new Set(dayPids()); const rest = projects().filter((p) => !have.has(p.id)); return `<option value="">${have.size ? '+ Project toevoegen' : 'Kies project'}</option>${rest.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}${p.prefixes ? ' (' + esc(p.prefixes) + ')' : ''}</option>`).join('')}<option value="__new">+ Nieuw project…</option>`; };
+const rowProjOpts = (r) => { const ids = dayPids(); const cur = A.rowProject(r, W); if (cur && !ids.includes(cur.id)) ids.push(cur.id); return ids.map((id) => S.get('projects', id)).filter(Boolean).map((p) => `<option value="${esc(p.id)}"${cur && cur.id === p.id ? ' selected' : ''}>${esc(p.name)}</option>`).join(''); };
 const projOpts = () => `<option value="">Kies project</option>${projects().map((p) => `<option value="${esc(p.id)}"${p.id === W.projectId ? ' selected' : ''}>${esc(p.name)}${p.prefixes ? ' (' + esc(p.prefixes) + ')' : ''}</option>`).join('')}<option value="__new">+ Nieuw project…</option>`;
 const panel = (id, k, title, body, actions, cls) => `<section class="panel" id="sec-${id}"><div class="ph">${k ? `<span class="k" id="k-${id}">${k}</span>` : ''}<h2>${title}</h2>${actions || ''}</div><div class="pb${cls ? ' ' + cls : ''}">${body}</div></section>`;
 
@@ -40,7 +45,7 @@ VIEWS.dag = {
           <div><label for="f-km">Gereden km (handmatig)</label><input id="f-km" inputmode="decimal" data-num="km" value="${W.km === null || W.km === undefined ? '' : esc(String(W.km).replace('.', ','))}" placeholder="bijv. 84,5"></div>
         </div>
         <div style="margin-top:10px"><div class="row" style="margin-bottom:6px"><span class="lbl grow" style="margin:0">Pauzes (alleen geregistreerde pauzes worden afgetrokken)</span><button class="btn sm" id="pz-add">${ic('plus')} Pauze</button></div><div id="pz"></div></div>`)}
-      ${panel('C', '2', "DP's ingemeten", `<div class="row" style="padding:10px 12px 0"><label for="f-proj" style="margin:0">Project</label><select id="f-proj" style="width:auto;flex:1;min-width:160px">${projOpts()}</select></div><div id="tp-quick" style="padding:8px 12px 0"></div><div class="scroll dpwrap" style="padding:6px 0 0"><table class="dpt"><thead><tr><th></th><th>DP-code</th><th>Project</th><th>Status</th><th>Opmerking</th><th></th></tr></thead><tbody id="tp-rows"></tbody></table></div>
+      ${panel('C', '2', "DP's ingemeten", `<div class="dproj" id="dproj"></div><div id="tp-quick" style="padding:8px 12px 0"></div><div class="scroll dpwrap" style="padding:6px 0 0"><table class="dpt"><thead><tr><th></th><th>DP-code</th><th>Project</th><th>Status</th><th>Opmerking</th><th></th></tr></thead><tbody id="tp-rows"></tbody></table></div>
         <div class="row" style="padding:10px 12px;border-top:1px solid var(--line2)"><button class="btn pri" id="tp-add">${ic('plus')} DP toevoegen</button><span class="grow"></span><div class="tots" id="tp-tot"></div></div>`, '', 'flush')}
       ${panel('F', '3', "Foto's", `<div class="row" style="margin-bottom:8px"><select id="ph-cat" style="width:auto;flex:1;min-width:150px">${L.FOTO_CATS.map(([kk, l]) => `<option value="${kk}">${esc(l)}</option>`).join('')}</select><select id="ph-dp" style="width:auto;flex:1;min-width:130px"></select>
         <label class="btn upl acc">${ic('pin')} GPS-camera<input type="file" accept="image/*" capture="environment" data-gps="F"></label><label class="btn upl">${ic('cam')} Camera<input type="file" accept="image/*" capture="environment" multiple data-upl></label><label class="btn upl">${ic('img')} Bibliotheek<input type="file" accept="image/*" multiple data-upl></label></div><div class="gal" id="gal"></div>`, '<span class="badge" id="ph-count"></span>')}
@@ -83,10 +88,15 @@ VIEWS.dag = {
     el.addEventListener('change', async (e) => {
       const t = e.target;
       if (t.id === 'f-proj') {
-        if (t.value === '__new') { t.value = W.projectId || ''; const p = await A.editProject(null); if (p) { W.projectId = p.id; W.projectName = p.name; dirty = true; await saveNow(); $('#f-proj').innerHTML = projOpts(); this.renderQuick(); } return; }
-        const p = t.value ? S.get('projects', t.value) : null;
-        W.projectId = p ? p.id : null; W.projectName = p ? p.name : '';
-        scheduleSave(0); this.renderQuick(); if (p) S.save('settings', 'main', { ...S.settings(), lastProjectId: p.id });
+        const v = t.value; t.value = '';
+        if (!v) return;
+        let p = null;
+        if (v === '__new') { p = await A.editProject(null); if (!p) { this.renderProj(); return; } }
+        else p = S.get('projects', v);
+        if (!p) return;
+        setDayPids([...dayPids(), p.id]); dirty = true; await saveNow();
+        this.renderProj(); this.renderQuick(); this.renderTp();
+        S.save('settings', 'main', { ...S.settings(), lastProjectId: p.id });
       } else if (t.id === 'f-emp') {
         if (t.value === '__new') { const n = await A.askNewName(); if (n) W.employee = n; $('#f-emp').innerHTML = A.nameOpts(W.employee || ''); if (!n) return; }
         else W.employee = t.value;
@@ -113,10 +123,21 @@ VIEWS.dag = {
   },
 
   /* ----- DP's ----- */
+  renderProj() {
+    const box = $('#dproj'); if (!box) return;
+    const ids = dayPids();
+    box.innerHTML = `<span class="lbl">${ids.length > 1 ? 'Projecten' : 'Project'}</span>${ids.map((id) => { const p = S.get('projects', id); return `<span class="dp-chip">${esc(p.name)}<button type="button" data-rmproj="${esc(id)}" aria-label="${esc(p.name)} van deze dag halen">×</button></span>`; }).join('')}<select id="f-proj" aria-label="Project toevoegen">${addProjOpts()}</select>`;
+    $$('[data-rmproj]', box).forEach((b) => b.addEventListener('click', async () => {
+      const id = b.dataset.rmproj, p = S.get('projects', id), used = W.tpRows.filter((r) => L.normCode(r.code) && (A.rowProject(r, W) || {}).id === id).length;
+      if (used && !(await confirmBox(`${p.name} van deze dag halen?`, `${used === 1 ? 'Eén DP hoort' : used + " DP's horen"} bij ${p.name}. Die DP's blijven op deze dag staan; alleen het project gaat uit de lijst.`, 'Weghalen'))) return;
+      setDayPids(dayPids().filter((x) => x !== id)); scheduleSave(0); this.renderProj(); this.renderQuick(); this.renderTp();
+    }));
+  },
   renderQuick() {
     const box = $('#tp-quick'); if (!box) return;
     const used = new Set(W.tpRows.map((r) => L.normCode(r.code)));
-    const list = W.projectId ? S.list('tpcodes').filter((c) => c.projectId === W.projectId && !used.has(c.code) && L.dpState(c).key !== 'groen').sort((a, b) => a.code.localeCompare(b.code)) : [];
+    const pids = new Set(dayPids());
+    const list = pids.size ? S.list('tpcodes').filter((c) => pids.has(c.projectId) && !used.has(c.code) && L.dpState(c).key !== 'groen').sort((a, b) => a.code.localeCompare(b.code)) : [];
     box.innerHTML = list.length ? `<div class="chips">${list.slice(0, 40).map((c) => `<button class="chip" data-code="${esc(c.code)}">+ ${esc(c.code)}</button>`).join('')}</div>` : `<div class="tiny mut">${W.projectId ? "Typ de DP-code hieronder; nieuwe DP's worden automatisch aan het project toegevoegd." : 'Kies het project, of typ direct een DP-code: het project wordt herkend aan het voorvoegsel.'}</div>`;
     $$('.chip', box).forEach((b) => b.addEventListener('click', () => {
       const c = S.get('tpcodes', b.dataset.code);
@@ -131,27 +152,28 @@ VIEWS.dag = {
     box.innerHTML = W.tpRows.length ? W.tpRows.map((r, i) => { const p = A.rowProject(r, W); const st = L.dpRowStatus(r); return `<tr data-i="${i}">
       <td class="idx"><span class="badge acc">${i + 1}</span></td>
       <td class="code" data-l="DP-code"><input data-tf="code" list="dl-codes" value="${esc(r.code || '')}" placeholder="GN-AZJ-ODP101" autocomplete="off" autocapitalize="characters" aria-label="DP-code"></td>
-      <td class="wt small" data-l="Project">${p ? esc(p.name) : '<span class="mut">—</span>'}</td>
+      <td class="wt small" data-l="Project">${dayPids().length > 1 ? `<select data-tf="proj" aria-label="Project van deze DP">${rowProjOpts(r)}</select>` : (p ? esc(p.name) : '<span class="mut">—</span>')}</td>
       <td class="st" data-l="Status"><span class="badge ok" data-st="${st}">Geüpload</span></td>
       <td class="note" data-l="Opmerking"><input data-tf="note" value="${esc(r.note || '')}" placeholder="optioneel" aria-label="Opmerking"></td>
       <td class="del"><button class="btn sm ic ghost danger" data-del aria-label="DP verwijderen">${ic('trash')}</button></td></tr>`; }).join('') : '<tr><td colspan="6"><div class="empty">Nog geen DP\'s. Kies hierboven een DP of voeg er een toe.</div></td></tr>';
     $$('tr[data-i]', box).forEach((row) => {
       const i = Number(row.dataset.i);
       row.addEventListener('input', (e) => {
-        const f = e.target.dataset.tf; if (!f) return; const r = W.tpRows[i];
+        const f = e.target.dataset.tf; if (!f || f === 'proj') return; const r = W.tpRows[i];
         r[f] = e.target.value;
         this.refreshDerived(); scheduleSave();
       });
       row.addEventListener('change', (e) => {
         const f = e.target.dataset.tf; const r = W.tpRows[i];
+        if (f === 'proj') { r.projectId = e.target.value || null; if (L.normCode(r.code)) A.markDp(r.code, r.projectId, L.dpRowStatus(r), W.date); this.refreshDerived(); this.renderDpSelect(); scheduleSave(0); return; }
         if (f !== 'code') return;
         const c = L.normCode(e.target.value); e.target.value = c; r.code = c;
         const known = c && S.get('tpcodes', c);
         const p = (known && known.projectId && S.get('projects', known.projectId)) || (c && projectForCode(c)) || (W.projectId && S.get('projects', W.projectId)) || null;
         r.projectId = p ? p.id : null;
-        if (p && !W.projectId) { W.projectId = p.id; W.projectName = p.name; $('#f-proj').value = p.id; this.renderQuick(); }
-        row.querySelector('td.wt').innerHTML = p ? esc(p.name) : '<span class="mut">—</span>';
-        if (c) A.markDp(c, r.projectId, L.dpRowStatus(r), W.date);
+        if (p && !dayPids().includes(p.id)) { setDayPids([...dayPids(), p.id]); this.renderProj(); this.renderQuick(); }
+        const sel = row.querySelector('[data-tf=proj]'); if (sel) sel.innerHTML = rowProjOpts(r);
+                if (c) A.markDp(c, r.projectId, L.dpRowStatus(r), W.date);
         if (c && !W.firstTp) W.firstTp = c;
         this.refreshDerived(); this.renderDpSelect(); scheduleSave(0);
       });
@@ -164,7 +186,7 @@ VIEWS.dag = {
         }
       });
     });
-    this.renderQuick(); this.renderDpSelect(); this.refreshDerived();
+    this.renderProj(); this.renderQuick(); this.renderDpSelect(); this.refreshDerived();
   },
   renderDpSelect() {
     const s = $('#ph-dp'); if (!s) return; const v = s.value;

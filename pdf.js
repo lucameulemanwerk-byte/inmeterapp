@@ -111,7 +111,7 @@
     const ctx = make(jsPDF, autoTable, {
       title: `Werkrapport ${L.fmtDateShort(w.date)}`, subject: `Werkrapport ${L.fmtDateShort(w.date)}`, employee: s.employee, company: s.company, logo: opt.logo,
       headerRight: `Werkrapport · ${L.fmtDateShort(w.date)}`,
-      footerLeft: `${s.company || s.employee || ''}${s.company || s.employee ? ' · ' : ''}Werkrapport ${L.fmtDateShort(w.date)}`,
+      footerLeft: `Werkrapport ${L.fmtDateShort(w.date)}`,
     });
     ctx.compact = true; ctx.y = 27;
     title(ctx, 'Werkrapport', `${projName !== ontbr ? projName + ' · ' : ''}${L.fmtDateLong(w.date)} · week ${k.week}`);
@@ -203,7 +203,7 @@
     const s = opt.settings || {}, pr = opt.project || null;
     const ctx = make(jsPDF, autoTable, {
       orientation: 'landscape', title: opt.title, employee: s.employee, company: s.company, logo: opt.logo, headerRight: opt.headerRight,
-      footerLeft: `${s.company || s.employee || ''}${s.company || s.employee ? ' · ' : ''}${opt.title}`,
+      footerLeft: opt.title,
     });
     ctx.cols = 6; ctx.compact = true; ctx.y = 25;
     const days = opt.days.filter((d) => !d.deleted).sort((a, b) => a.date.localeCompare(b.date));

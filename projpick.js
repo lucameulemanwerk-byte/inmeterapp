@@ -21,6 +21,7 @@ function set(ids) { try { localStorage.setItem(KEY, JSON.stringify([...new Set(i
 function dayIds(w) {
   const out = new Set();
   for (const r of w.tpRows || []) { if (!L.normCode(r.code)) continue; const p = A.rowProject(r, w); if (p) out.add(p.id); }
+  for (const id of w.projectIds || []) out.add(id);
   if (!out.size && w.projectId) out.add(w.projectId);
   return out;
 }

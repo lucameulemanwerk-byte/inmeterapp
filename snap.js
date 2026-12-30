@@ -35,9 +35,9 @@ function suggest(w) {
   return 'dp';
 }
 function openDps(w) {
-  const pid = w && w.projectId || S.settings().lastProjectId || '';
+  const pids = new Set([w && w.projectId, ...((w && w.projectIds) || [])].filter(Boolean)); if (!pids.size && S.settings().lastProjectId) pids.add(S.settings().lastProjectId);
   const done = new Set(((w && w.tpRows) || []).map((r) => L.normCode(r.code)));
-  return S.list('tpcodes').filter((c) => (!pid || c.projectId === pid) && !done.has(c.code) && L.dpState(c).key === 'rood').map((c) => c.code).sort().slice(0, 12);
+  return S.list('tpcodes').filter((c) => (!pids.size || pids.has(c.projectId)) && !done.has(c.code) && L.dpState(c).key === 'rood').map((c) => c.code).sort().slice(0, 12);
 }
 
 async function take(file, from) {

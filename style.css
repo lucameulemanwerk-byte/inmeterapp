@@ -770,3 +770,12 @@ html.incam-on body{overflow:hidden}
 .filters .pp{display:block}
 .filters .pp-btn{width:100%;min-height:var(--h);border-radius:6px;font-weight:500}
 .filters .pp-lab{flex:1;text-align:left;max-width:none}
+
+/* Projecten van een werkdag */
+.dproj{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px 0}
+.dproj .lbl{margin:0 4px 0 0}
+.dp-chip{display:inline-flex;align-items:center;gap:4px;height:32px;padding:0 4px 0 12px;border:1px solid var(--line);border-radius:16px;background:var(--panel2);font-size:14px;font-weight:600;max-width:100%}
+.dp-chip button{width:26px;height:26px;border:0;border-radius:13px;background:transparent;color:var(--mut);font-size:17px;line-height:1;cursor:pointer}
+.dp-chip button:hover{background:var(--panel3);color:var(--ink)}
+.dproj select{width:auto;flex:1;min-width:170px;max-width:280px}
+.dpt td.wt select{min-height:34px;padding:4px 8px;font-size:14px}
