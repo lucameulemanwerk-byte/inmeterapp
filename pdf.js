@@ -213,7 +213,7 @@
     title(ctx, opt.title, opt.subtitle);
     // Partijen
     const sub = [s.company, s.employee && s.employee !== s.company ? s.employee : '', s.address, s.kvk ? 'KvK ' + s.kvk : '', s.vatNo ? 'Btw ' + s.vatNo : ''].filter(Boolean).join('\n') || 'niet ingevuld (Instellingen)';
-    const projs = pr ? [pr] : [...new Map(days.map((d) => [d.projectId || opt.projectName(d), d])).values()].map((d) => opt.projectName(d)).filter(Boolean);
+    const projs = pr ? [pr] : [...new Set(days.flatMap((d) => String(opt.projectName(d) || '').split(/,\s*/)).map((n) => n.trim()).filter(Boolean))];
     const clientList = [...new Set([...(pr && pr.client ? [pr.client.trim()] : []), ...(pr || !opt.clientsOf ? [] : days.flatMap((d) => opt.clientsOf(d)))])].filter(Boolean);
     if (!clientList.length && s.client) clientList.push(s.client);
     const client = clientList.join('\n') || 'niet ingevuld';
