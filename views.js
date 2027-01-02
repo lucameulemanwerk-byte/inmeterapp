@@ -563,7 +563,7 @@ VIEWS.instellingen = {
     let cur = sessionStorage.getItem('gw-set') || 'account'; if (!secs.some(([k]) => k === cur)) cur = 'account';
     el.innerHTML = pagehead('Instellingen', '', `<button class="btn sm" id="s-help">${ic('help')} Uitleg</button>`) +
       `<div class="set"><nav class="set-nav" role="tablist">${secs.map(([k, l]) => `<button role="tab" data-sec="${k}" class="${k === cur ? 'on' : ''}">${l}</button>`).join('')}</nav>
-      <div class="set-body">${secs.map(([k, l, h]) => `<section class="set-sec stack" data-sec="${k}"${k === cur ? '' : ' hidden'}><h2 class="set-h">${l}</h2>${h}</section>`).join('')}</div></div>`;
+      <div class="set-body">${secs.map(([k, l, h]) => `<section class="set-sec stack" data-sec="${k}"${k === cur ? '' : ' hidden'}><h2 class="set-h">${l}</h2>${h}</section>`).join('')}</div></div><p class="tiny mut" style="text-align:center;margin-top:18px">InmeterApp 1.0 beta</p>`;
     $$('.set-nav [data-sec]', el).forEach((bt) => bt.addEventListener('click', () => {
       sessionStorage.setItem('gw-set', bt.dataset.sec);
       $$('.set-nav [data-sec]', el).forEach((x) => x.classList.toggle('on', x === bt));

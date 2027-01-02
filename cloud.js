@@ -15,7 +15,12 @@ window.CLOUD_CONFIG = window.CLOUD_CONFIG || { url: 'https://ddwvbmpcaofxqtnxyzf
   const SKIP = 'gw-cloud-skip';
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-  const CLOUD = window.CLOUD = { on: true, sb: null, uid: null, me: null, ready: null, assetUrl: (id) => `${CFG.url}/storage/v1/object/public/files/${encodeURIComponent(id)}` };
+  // Kantoorportaal: de website (GitHub Pages) is om mee te kijken en te chatten. De app op de telefoon is voor de inmeters.
+  const NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+  const PORTAL = !NATIVE && (/\.github\.io$/.test(location.hostname) || /[?&]portal=1\b/.test(location.search));
+  const APK_URL = 'https://lucameulemanwerk-byte.github.io/inmeterapp/download/InmeterApp.apk';
+  if (PORTAL) { document.documentElement.classList.add('portal'); try { document.title = 'InmeterApp · Kantoor'; } catch (e) { /* */ } }
+  const CLOUD = window.CLOUD = { on: true, portal: PORTAL, native: NATIVE, apkUrl: APK_URL, sb: null, uid: null, me: null, ready: null, assetUrl: (id) => `${CFG.url}/storage/v1/object/public/files/${encodeURIComponent(id)}` };
 
   // Uitnodigingslink (…/inmeterapp/?team=CODE): code onthouden en bij het aanmelden alvast invullen.
   const INV = 'gw-invite';
@@ -172,7 +177,18 @@ window.CLOUD_CONFIG = window.CLOUD_CONFIG || { url: 'https://ddwvbmpcaofxqtnxyzf
       };
       const draw = (note, err) => {
         let el;
-        if (mode === 'welkom') {
+        if (mode === 'welkom' && PORTAL) {
+          const inv = invite();
+          el = screen(`<p class="auth-sub">Kantoorportaal: kijk live mee met je inmeters en chat met het team.</p>
+            ${inv ? `<div class="auth-inv"><b>Je bent uitgenodigd voor een team.</b> Maak een account; de teamcode <b>${esc(inv)}</b> staat dan al klaar.</div>` : ''}
+            <ul class="portal-feat"><li><b>Live overzicht</b> wie waar is, incheck en uitcheck</li><li><b>Projecten en DP's</b> met foto's en locatie</li><li><b>Chat</b> direct met de inmeters</li></ul>
+            <button class="btn pri big" id="au-in">Inloggen</button>
+            <button class="btn big" id="au-up" style="margin-top:8px">Account maken</button>
+            ${note ? `<div class="auth-note">${esc(note)}</div>` : ''}
+            <div class="portal-app"><b>Ben je inmeter?</b> Inmeten, foto's en DP's doe je met de app op je telefoon. <a href="${APK_URL}" id="au-apk">Download de Android-app</a></div>`);
+          el.querySelector('#au-in').onclick = () => { mode = 'in'; draw(); };
+          el.querySelector('#au-up').onclick = () => { role = 'kijker'; mode = 'up'; draw(); };
+        } else if (mode === 'welkom') {
           const inv = invite();
           el = screen(`<p class="auth-sub">Werk registreren en live meekijken met het hele team.</p>
             ${inv ? `<div class="auth-inv"><b>Je bent uitgenodigd voor een team.</b> Kies hieronder wie je bent en maak een account. De teamcode <b>${esc(inv)}</b> staat dan al klaar.</div>` : ''}
@@ -205,7 +221,7 @@ window.CLOUD_CONFIG = window.CLOUD_CONFIG || { url: 'https://ddwvbmpcaofxqtnxyzf
             };
             return;
           }
-          el = screen(`<p class="auth-sub">${mode === 'in' ? 'Log in met je e-mail en wachtwoord.' : `Account maken als <b>${role === 'kijker' ? 'meekijker' : 'inmeter'}</b>.`}</p>
+          el = screen(`<p class="auth-sub">${mode === 'in' ? 'Log in met je e-mail en wachtwoord.' : (PORTAL ? 'Account maken om mee te kijken en te chatten.' : `Account maken als <b>${role === 'kijker' ? 'meekijker' : 'inmeter'}</b>.`)}</p>
           <form id="au-f" autocomplete="on">
             ${mode === 'up' ? '<label>Naam<input id="au-name" autocomplete="name" required placeholder="Voor- en achternaam"></label>' : ''}
             ${mode === 'up' && role === 'kijker' ? '<label>Bedrijf<input id="au-comp" autocomplete="organization" placeholder="bijv. aannemer of opdrachtgever"></label>' : ''}
@@ -308,7 +324,7 @@ window.CLOUD_CONFIG = window.CLOUD_CONFIG || { url: 'https://ddwvbmpcaofxqtnxyzf
   }
   function waitApproval(sb, session, me) {
     return new Promise((resolve) => {
-      const el = screen(`<p class="auth-sub">Hoi ${esc(me.name || '')}, je aanvraag is verstuurd<span id="au-tn"></span>.</p><div class="auth-note">De beheerder moet je nog toelaten tot het team (in de app: <b>Instellingen → Teams</b>). Zodra dat gebeurd is, ga je hier vanzelf verder.</div>
+      const el = screen(`<p class="auth-sub">Hoi ${esc(me.name || '')}, je aanvraag is verstuurd<span id="au-tn"></span>.</p><div class="auth-note">De beheerder moet je nog toelaten tot het team (in de app: <b>Instellingen → Teams</b>, op de website: <b>Account</b>). Zodra dat gebeurd is, ga je hier vanzelf verder.</div>
         <button class="btn pri big" id="au-chk">Opnieuw controleren</button><button class="auth-link" id="au-out">Uitloggen</button>`);
       if (me.team_id) sb.from('teams').select('name').eq('id', me.team_id).maybeSingle().then(({ data }) => { const s = el.querySelector('#au-tn'); if (s && data) s.textContent = ' naar ' + data.name; });
       const check = async () => { const { data } = await sb.from('members').select('*').eq('user_id', session.user.id).maybeSingle(); if (!data) { clearInterval(iv); location.reload(); return; } if (data.approved) { clearInterval(iv); resolve(data); } };
@@ -334,7 +350,7 @@ window.CLOUD_CONFIG = window.CLOUD_CONFIG || { url: 'https://ddwvbmpcaofxqtnxyzf
       }
       let { data: { session } } = await sb.auth.getSession();
       if (!session) {
-        if (localStorage.getItem(SKIP) && !linkNote) return null;
+        if (localStorage.getItem(SKIP) && !linkNote && !PORTAL) return null;
         session = await loginForm(sb, linkNote);
         if (!session) return null;
       }
@@ -357,7 +373,7 @@ window.CLOUD_CONFIG = window.CLOUD_CONFIG || { url: 'https://ddwvbmpcaofxqtnxyzf
       CLOUD.team = teams ? me.team_id : null; CLOUD.teams = teams;
       closeScreen();
       CLOUD.uid = session.user.id; CLOUD.me = me; CLOUD.email = session.user.email || '';
-      CLOUD.viewer = me.role === 'kijker';
+      CLOUD.viewer = PORTAL || me.role === 'kijker';
       CLOUD.db = makeDb(sb, CLOUD.uid); CLOUD.assets = makeAssets(sb);
       return CLOUD;
     } catch (e) {
@@ -453,7 +469,7 @@ window.CLOUD_CONFIG = window.CLOUD_CONFIG || { url: 'https://ddwvbmpcaofxqtnxyzf
     const me = { ...CLOUD.me, role }; try { localStorage.setItem(ME_KEY, JSON.stringify(me)); } catch (e) { /* */ }
     location.hash = ''; location.reload();
   };
-  CLOUD.roleSwitch = () => (CLOUD.me && CLOUD.me.admin ? `<div class="rolesw"><span>Mijn rol</span><div class="seg" id="role-sw"><button data-role="inmeter" class="${CLOUD.viewer ? '' : 'on'}">Inmeter</button><button data-role="kijker" class="${CLOUD.viewer ? 'on' : ''}">Meekijker</button></div></div><p class="tiny mut">Als beheerder wissel je hier tussen de inmeter-app en het meekijk-overzicht.</p>` : '');
+  CLOUD.roleSwitch = () => (!PORTAL && CLOUD.me && CLOUD.me.admin ? `<div class="rolesw"><span>Mijn rol</span><div class="seg" id="role-sw"><button data-role="inmeter" class="${CLOUD.viewer ? '' : 'on'}">Inmeter</button><button data-role="kijker" class="${CLOUD.viewer ? 'on' : ''}">Meekijker</button></div></div><p class="tiny mut">Als beheerder wissel je hier tussen de inmeter-app en het meekijk-overzicht.</p>` : '');
   CLOUD.bindRoleSwitch = (root) => { root.querySelectorAll('#role-sw [data-role]').forEach((b) => { b.onclick = () => { if ((b.dataset.role === 'kijker') !== !!CLOUD.viewer) CLOUD.switchRole(b.dataset.role); }; }); };
   CLOUD.teamInfo = async () => { if (!CLOUD.teams) return null; const { data, error } = await CLOUD.sb.from('teams').select('*').eq('id', CLOUD.team).maybeSingle(); if (error) throw error; return data; };
   CLOUD.renameTeam = async (name, team) => { const { error } = await CLOUD.sb.from('teams').update({ name }).eq('id', team || CLOUD.team); if (error) throw error; };
